@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biniru Music Lab</title>
+<link rel="icon" href="/web/icon.ico">
+<link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Biniru <span>Music Lab</span></div>
+  <!-- M10: the project you work in. New songs go into it; the forms keep their settings per project.
+       18 Dec: the list next to the button was double; one button, it shows the project you are in, and the
+       panel behind it is where you choose (room for more modules in this bar later). -->
+  <div class="proj-pick">
+    <button type="button" class="chip" id="open-project" title="Choose a project, notes, export and import">Projects…</button>
+  </div>
+  <div class="top-right">
+    <!-- M8a: the card right now; click = the hardware panel -->
+    <button type="button" class="chip hw-chip" id="hw-chip" title="What your graphics card is doing">Graphics card</button>
+    <button type="button" class="chip" id="open-models">Models &amp; settings</button>
+    <div id="model-status" class="pill">Loading models…</div>
+  </div>
+</header>
+<!-- M11: the studio's Python files changed while it ran (an update): the new version needs a restart -->
+<div class="update-bar" id="update-bar" hidden>
+  <span>Biniru Music Lab was updated. Restart it to use the new version.</span>
+  <button type="button" class="chip" id="update-restart">Restart now</button>
+</div>
+<!-- M11: the studio stopped (Quit), restarts, or does not answer. The page comes back by itself when it runs. -->
+<div class="studio-down" id="studio-down" hidden>
+  <div class="studio-down-card" role="alertdialog" aria-labelledby="down-title" aria-describedby="down-text" tabindex="-1">
+    <h2 id="down-title"></h2>
+    <p id="down-text"></p>
+  </div>
+</div>
+
+<!-- Compare (bouwplan M5): up to 4 songs play together, you hear one and switch without stopping -->
+<dialog id="compare-dialog" class="sheet wide">
+  <div class="sheet-head">
+    <h2>Compare</h2>
+    <button type="button" class="chip" id="cmp-close">Close</button>
+  </div>
+  <div class="cmp-transport">
+    <button type="button" class="play" id="cmp-play" aria-label="Play">▶</button>
+    <span id="cmp-time">0:00</span>
+    <span class="hint">All songs play at once, you hear one. Keys 1 to 4 (or click a song) switch without stopping ·
+      Space = play/pause · ← → = 5 seconds · click a wave to go there.</span>
+  </div>
+  <p class="cmp-warn" id="cmp-unrelated" hidden>These songs are not versions of each other. Switching at the same second
+    is most useful for versions, covers and remixes of one song; the table below still shows how they were made.</p>
+  <div id="cmp-rows"></div>
+  <h3>What is different</h3>
+  <div class="cmp-diff-wrap"><table class="cmp-diff" id="cmp-diff"></table></div>
+  <p class="hint" id="cmp-same"></p>
+</dialog>
+
+<!-- Our own small window for a name, a question or an error. 18 Dec: everything you type happens in the studio itself,
+     no browser boxes (the browser's prompt/confirm/alert showed "127.0.0.1:7870 says…"). -->
+<dialog id="ask-dialog" class="ask-dialog">
+  <form id="ask-form" method="dialog">
+    <h2 id="ask-title"></h2>
+    <p id="ask-text"></p>
+    <div id="ask-fields"></div>
+    <div class="ask-buttons">
+      <button type="button" class="chip" id="ask-cancel">Cancel</button>
+      <button type="submit" class="chip ask-ok" id="ask-ok">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<main class="layout">
+  <!-- ============================== left: make something ============================== -->
+  <section class="panel maker">
+    <!-- 1. the model, 2. what to do with it (bouwplan M1). Tabs the model cannot do are grey and say why. -->
+    <div class="modelbar">
+      <label class="field"><span class="label">Model</span>
+        <select id="model-select"></select></label>
+      <label class="field" id="decoder-field"><span class="label">Decoder <span class="q" tabindex="0" title="Turns what the model made into sound. ScragVAE gives the same song another colour." aria-label="Turns what the model made into sound. ScragVAE gives the same song another colour.">?</span></span>
+        <select id="decoder-select">
+          <option value="official">Standard</option>
+          <option value="scragvae">ScragVAE (other sound)</option>
+        </select></label>
+    </div>
+    <p class="hint model-hint"><span id="model-hint"></span><span class="licence" id="model-licence"></span></p>
+    <!-- Sound (LoRA/LoKr), next to the model it belongs to (16 Dec: it used to sit at the bottom of More options).
+         One choice for Create and Remix, like the model. -->
+    <div class="lokr-box" id="sound-box" hidden></div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="create" role="tab" aria-selected="true" aria-controls="create-form">Create</button>
+      <button class="tab" data-tab="cover" role="tab" aria-selected="false" aria-controls="cover-form">Cover a song</button>
+      <button class="tab" data-tab="remix" role="tab" aria-selected="false" aria-controls="remix-form">Remix a song</button>
+    </nav>
+    <div class="mode-off" id="mode-off" hidden>
+      <p id="mode-off-why"></p>
+      <button type="button" class="chip" id="mode-off-use"></button>
+    </div>
+
+    <!-- ---------------- Create ---------------- -->
+    <form id="create-form" class="tabpane active" data-pane="create" autocomplete="off">
+      <p class="recipe-note" hidden><span></span><button type="button" aria-label="Close">×</button></p>
+      <!-- data-field: shown only when the chosen model uses it (its "fields" in /api/status) -->
+      <div class="field">
+        <span class="label">Style</span>
+        <p class="trigger-lock" hidden></p>
+        <select name="preset" class="preset-pick" aria-label="Preset"></select>
+        <textarea name="style" rows="5" aria-label="Style" placeholder="e.g. upbeat indie pop, bright guitars, female vocal, 120 BPM"></textarea>
+        <div class="prompt-tools"><button type="button" class="chip" data-prompts>Prompts…</button><button type="button" class="chip" data-save-style>Save this style</button><button type="button" class="chip" data-cleanup title="Removes doubles and clashes, like &quot;no vocals&quot; next to a vocal, or two BPMs">Clean up</button></div>
+        <span class="hint cleanup-note"></span>
+        <span class="budget" data-budget data-field="budget"></span>
+        <span class="hint" data-field="lyrics_needed">Start with the language (English or Mandarin), then genre, instruments and voice. A BPM below is added to the style.</span>
+      </div>
+
+      <!-- 18 Dec: a name before it is made -->
+      <label class="field"><span class="label">Title</span>
+        <input type="text" name="title" maxlength="80" placeholder="Optional: made from the style when empty"></label>
+
+      <div class="field">
+        <div class="label-row">
+          <span class="label">Lyrics</span>
+          <label class="switch" data-field="instrumental"><input type="checkbox" name="instrumental"><span>Instrumental</span></label>
+        </div>
+        <textarea name="lyrics" rows="9" placeholder="[Verse]&#10;Your words here&#10;&#10;[Chorus]&#10;…"></textarea>
+        <span class="hint" data-field="instrumental">Tags like [Verse], [Chorus], [Bridge] shape the song. Leave empty and tick Instrumental for no vocals.</span>
+        <span class="hint" data-field="lyrics_needed">YuE2 writes its own melody to your words, so it needs lyrics. Tags like [Verse] and [Chorus] mark the parts. The length follows the lyrics (at most 6 minutes).</span>
+      </div>
+
+      <div class="field" data-field="length">
+        <div class="label-row">
+          <span class="label">Length</span>
+          <label class="switch"><input type="checkbox" name="auto_length" checked><span>Auto</span></label>
+        </div>
+        <div class="range-row">
+          <input type="range" name="duration" min="10" max="480" step="5" value="120" disabled>
+          <output data-for="duration">2:00</output>
+        </div>
+      </div>
+
+      <details class="more">
+        <summary>More options</summary>
+        <div class="grid2">
+          <label class="field" data-field="bpm"><span class="label">BPM</span><input type="number" name="bpm" min="30" max="300" placeholder="Auto"></label>
+          <label class="field" data-field="key"><span class="label">Key</span><input type="text" name="keyscale" placeholder="Auto, e.g. A minor"></label>
+          <label class="field" data-field="seed"><span class="label">Seed <span class="q" tabindex="0" title="The same number with the same settings makes the same song again. Empty = a new song every time." aria-label="The same number with the same settings makes the same song again. Empty = a new song every time.">?</span></span><input type="number" name="seed" min="0" placeholder="Random"></label>
+          <label class="field" data-field="versions"><span class="label">Versions <span class="q" tabindex="0" title="How many songs one job makes. Each one is different (another seed)." aria-label="How many songs one job makes. Each one is different (another seed).">?</span></span>
+            <select name="versions"><option value="1">1</option><option value="2">2</option></select></label>
+          <label class="field" data-field="batch"><span class="label">Batch <span class="q" tabindex="0" title="This many jobs in a row, each with new seeds. Good for the night." aria-label="This many jobs in a row, each with new seeds. Good for the night.">?</span></span>
+            <input type="number" name="batch" min="1" max="20" value="1" title="This many jobs in a row, each with the next seeds. Good for the night."><span class="batch-total"></span></label>
+        </div>
+        <label class="check" data-field="songwriter"><input type="checkbox" name="use_lm" checked> Songwriter plans the song first <em>(slower, usually better)</em> <span class="q" tabindex="0" title="A second AI model first plans the parts, tempo and key of the song, then the music model makes it." aria-label="A second AI model first plans the parts, tempo and key of the song, then the music model makes it.">?</span></label>
+        <label class="check" data-field="songwriter"><input type="checkbox" name="rewrite_style"> Surprise me <em>(the AI rewrites your style in its own words, so the song can turn out different from what you typed)</em></label>
+      </details>
+
+      <!-- UX-review 18 Dec: the button sat below the fold (y 1052 px, also on full HD), and so did the error under it.
+           Now a footer that stays at the bottom of the column, the error above the button. -->
+      <div class="form-foot">
+        <p class="vram-warn" data-vram-warn hidden></p>
+        <p class="formerror" data-error role="alert"></p>
+        <button type="submit" class="big" data-label="Create">Create</button>
+      </div>
+    </form>
+
+    <!-- ---------------- Remix ---------------- -->
+    <form id="remix-form" class="tabpane" data-pane="remix" autocomplete="off">
+      <p class="recipe-note" hidden><span></span><button type="button" aria-label="Close">×</button></p>
+      <div class="dropzone" id="dropzone" tabindex="0">
+        <input type="file" id="file-input" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a" hidden>
+        <div class="drop-empty">
+          <strong>Drop a song here</strong>
+          <span>or click to choose a file (mp3, wav, flac, m4a…)</span>
+        </div>
+        <div class="drop-full" hidden>
+          <div class="src-name"></div>
+          <!-- 17 Dec: choose a part by dragging two lines; the length of the part is shown under it -->
+          <canvas class="src-wave" height="56" title="Drag the two lines to choose a part of the song"></canvas>
+          <div class="src-sel"></div>
+          <div class="src-meta"><button type="button" class="chip src-listen">▶ Listen to the selection</button>
+            <span class="src-pick" role="button" tabindex="0">choose another song</span></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <label class="field"><span class="label">From</span><input type="text" name="start" inputmode="decimal" placeholder="0:00" title="m:ss (like 1:30) or seconds"></label>
+        <label class="field"><span class="label">To</span><input type="text" name="end" inputmode="decimal" placeholder="End" title="m:ss (like 5:45) or seconds"></label>
+      </div>
+
+      <div class="field">
+        <span class="label">Keep from original <span class="q" tabindex="0" title="How much of the song you dropped stays: left = mostly the new style, right = close to the original." aria-label="How much of the song you dropped stays: left = mostly the new style, right = close to the original.">?</span></span>
+        <div class="range-row">
+          <span class="end-label">New style</span>
+          <input type="range" name="keep" min="0" max="1" step="0.05" value="0.5">
+          <span class="end-label">Original</span>
+          <output data-for="keep">50%</output>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">New style</span>
+        <p class="trigger-lock" hidden></p>
+        <select name="preset" class="preset-pick" aria-label="Preset"></select>
+        <textarea name="style" rows="5" aria-label="New style" placeholder="e.g. acoustic version, warm guitar, soft male vocal"></textarea>
+        <div class="prompt-tools"><button type="button" class="chip" data-prompts>Prompts…</button><button type="button" class="chip" data-save-style>Save this style</button><button type="button" class="chip" data-cleanup title="Removes doubles and clashes, like &quot;no vocals&quot; next to a vocal, or two BPMs">Clean up</button></div>
+        <span class="hint cleanup-note"></span>
+        <span class="budget" data-budget></span>
+      </div>
+
+      <!-- 18 Dec: a name before it is made -->
+      <label class="field"><span class="label">Title</span>
+        <input type="text" name="title" maxlength="80" placeholder="Optional: made from the style when empty"></label>
+
+      <div class="field">
+        <div class="label-row">
+          <span class="label">Lyrics</span>
+          <span class="lyr-buttons">
+            <button type="button" class="chip" data-find-lyrics title="Looks the song's own lyrics up on lrclib.net. Only the artist and the title are sent, and only when you press this.">Find lyrics</button>
+            <label class="switch"><input type="checkbox" name="instrumental"><span>Instrumental</span></label>
+          </span>
+        </div>
+        <div class="lyr-find" hidden>
+          <span class="hint lyr-msg"></span>
+          <button type="button" class="chip" data-other-version hidden>Other version ▸</button>
+          <span class="lyr-again" hidden><input class="lyr-artist" placeholder="Artist"><input class="lyr-title" placeholder="Title"><button type="button" class="chip" data-find-again>Search</button></span>
+        </div>
+        <textarea name="lyrics" rows="5" placeholder="Optional: new lyrics for the remix (or Find lyrics: the song's own)"></textarea>
+      </div>
+
+      <details class="more">
+        <summary>More options</summary>
+        <div class="grid2">
+          <label class="field"><span class="label">Method <span class="q" tabindex="0" title="How the remix is made. Morph: the song gets a new sound. Stay close: changes less. Loose cover: changes more." aria-label="How the remix is made. Morph: the song gets a new sound. Stay close: changes less. Loose cover: changes more.">?</span></span>
+            <select name="method"></select></label>
+          <label class="field"><span class="label">Seed <span class="q" tabindex="0" title="The same number with the same settings makes the same song again. Empty = a new song every time." aria-label="The same number with the same settings makes the same song again. Empty = a new song every time.">?</span></span><input type="number" name="seed" min="0" placeholder="Random"></label>
+          <label class="field"><span class="label">Versions <span class="q" tabindex="0" title="How many songs one job makes. Each one is different (another seed)." aria-label="How many songs one job makes. Each one is different (another seed).">?</span></span>
+            <select name="versions"><option value="1">1</option><option value="2" selected>2</option></select></label>
+          <label class="field"><span class="label">Batch <span class="q" tabindex="0" title="This many jobs in a row, each with new seeds. Good for the night." aria-label="This many jobs in a row, each with new seeds. Good for the night.">?</span></span>
+            <input type="number" name="batch" min="1" max="20" value="1" title="This many jobs in a row, each with the next seeds. Good for the night."><span class="batch-total"></span></label>
+        </div>
+        <label class="field morph-only"><span class="label">The original sounds like (optional, makes little difference)</span>
+          <input type="text" name="source_caption" placeholder="e.g. 2000s hip hop, male rap, club beat"></label>
+      </details>
+
+      <!-- UX-review 18 Dec: the button sat below the fold (y 1052 px, also on full HD), and so did the error under it.
+           Now a footer that stays at the bottom of the column, the error above the button. -->
+      <div class="form-foot">
+        <p class="vram-warn" data-vram-warn hidden></p>
+        <p class="formerror" data-error role="alert"></p>
+        <button type="submit" class="big" data-label="Remix">Remix</button>
+      </div>
+    </form>
+
+    <!-- ---------------- Cover (YuE2: keeps the melody, new style) ---------------- -->
+    <form id="cover-form" class="tabpane" data-pane="cover" autocomplete="off">
+      <p class="recipe-note" hidden><span></span><button type="button" aria-label="Close">×</button></p>
+      <!-- UX-review 18 Dec: three numbered steps; reading and fitting happen by themselves -->
+      <span class="label step">1 · The song</span>
+      <div class="dropzone" id="cover-dropzone" tabindex="0">
+        <input type="file" id="cover-file-input" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a" hidden>
+        <div class="drop-empty">
+          <strong>Drop a song here</strong>
+          <span>or click to choose a file (mp3, wav, flac, m4a…)</span>
+        </div>
+        <div class="drop-full" hidden>
+          <div class="src-name"></div>
+          <canvas class="src-wave" height="56" title="Drag the two lines to choose a part of the song"></canvas>
+          <div class="src-sel"></div>
+          <div class="src-meta"><button type="button" class="chip src-listen">▶ Listen to the selection</button>
+            <span class="src-pick" role="button" tabindex="0">choose another song</span></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <label class="field"><span class="label">From</span><input type="text" name="start" inputmode="decimal" placeholder="0:00" title="m:ss (like 1:30) or seconds"></label>
+        <label class="field"><span class="label">To</span><input type="text" name="end" inputmode="decimal" placeholder="End" title="m:ss (like 5:45) or seconds"></label>
+      </div>
+      <div class="field">
+        <div class="label-row">
+          <button type="button" class="chip" id="cover-read">Read the song</button>
+          <span class="hint" id="cover-score-info">The melody is read by itself when you choose a song (the first time takes a few minutes).</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <span class="label step">2 · Style</span>
+          <label class="switch"><input type="checkbox" name="keep_chords"><span>Keep the original chords</span></label>
+        </div>
+        <select name="preset" class="preset-pick" aria-label="Preset"></select>
+        <textarea name="style" rows="4" placeholder="English, acoustic pop, warm female vocal, piano and guitar…"></textarea>
+        <div class="prompt-tools"><button type="button" class="chip" data-prompts>Prompts…</button><button type="button" class="chip" data-save-style>Save this style</button><button type="button" class="chip" data-cleanup title="Removes doubles and clashes, like &quot;no vocals&quot; next to a vocal, or two BPMs">Clean up</button></div>
+        <span class="hint cleanup-note"></span>
+        <span class="hint">Keeps the melody of the song. With the original chords it stays closer to the song; without, the new style has more room. The song's tempo is added.</span>
+      </div>
+
+      <!-- 18 Dec: a name before it is made -->
+      <label class="field"><span class="label">Title</span>
+        <input type="text" name="title" maxlength="80" placeholder="Optional: “the song · cover” when empty"></label>
+
+      <div class="field">
+        <div class="label-row">
+          <span class="label step">3 · Lyrics</span>
+          <span class="lyr-buttons">
+            <button type="button" class="chip" data-find-lyrics title="Looks the lyrics up on lrclib.net. Only the artist and the title are sent, and only when you press this.">Find lyrics</button>
+            <button type="button" class="chip" id="cover-fit">Fit lyrics to the song</button>
+          </span>
+        </div>
+        <!-- 17 Dec (option A): find the lyrics on LRCLIB; when the guess of artist / title is wrong, type them;
+             people typed the same song in differently (chorus first …): "Other version" goes through them -->
+        <div class="lyr-find" hidden>
+          <span class="hint lyr-msg"></span>
+          <button type="button" class="chip" data-other-version hidden>Other version ▸</button>
+          <span class="lyr-again" hidden><input class="lyr-artist" placeholder="Artist"><input class="lyr-title" placeholder="Title"><button type="button" class="chip" data-find-again>Search</button></span>
+        </div>
+        <textarea name="lyrics" rows="12" placeholder="Paste the lyrics or press Find lyrics. English or Mandarin."></textarea>
+        <span class="hint">Your lines are spread over the parts of the song by themselves, in your order (Fit lyrics to the song does it now, to check first). Empty = instrumental.</span>
+      </div>
+
+      <details class="more">
+        <summary>More options</summary>
+        <div class="grid2">
+          <label class="field"><span class="label">Versions <span class="q" tabindex="0" title="How many songs one job makes. Each one is different (another seed)." aria-label="How many songs one job makes. Each one is different (another seed).">?</span></span>
+            <select name="versions"><option value="1">1 (about as long as the song)</option><option value="2">2 (twice as long)</option></select></label>
+          <label class="field"><span class="label">Seed <span class="q" tabindex="0" title="The same number with the same settings makes the same song again. Empty = a new song every time." aria-label="The same number with the same settings makes the same song again. Empty = a new song every time.">?</span></span><input type="number" name="seed" min="0" placeholder="Random"></label>
+          <label class="field"><span class="label">Batch <span class="q" tabindex="0" title="This many jobs in a row, each with new seeds. Good for the night." aria-label="This many jobs in a row, each with new seeds. Good for the night.">?</span></span>
+            <input type="number" name="batch" min="1" max="20" value="1" title="This many jobs in a row, each with the next seeds. Good for the night."><span class="batch-total"></span></label>
+        </div>
+      </details>
+
+      <!-- UX-review 18 Dec: the button sat below the fold (y 1052 px, also on full HD), and so did the error under it.
+           Now a footer that stays at the bottom of the column, the error above the button. -->
+      <div class="form-foot">
+        <p class="vram-warn" data-vram-warn hidden></p>
+        <p class="formerror" data-error role="alert"></p>
+        <button type="submit" class="big" data-label="Create cover">Create cover</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ============================== right: jobs + library ============================== -->
+  <section class="panel lib">
+    <div id="jobs"></div>
+    <div class="lib-head">
+      <h2>Library</h2>
+      <div class="lib-tools">
+        <input type="search" id="lib-search" placeholder="Search name, style, lyrics, tags">
+        <button class="chip" id="lib-filters-toggle">Filters</button>
+      </div>
+    </div>
+    <!-- M4a: filters; "Save as collection" keeps them under a name -->
+    <div class="lib-filters" id="lib-filters" hidden>
+      <!-- UX-review 18 Dec: collections (saved filters) live with the filters now, not first in the library bar -->
+      <label>Saved filter <select id="lib-collection" title="Filters you saved under a name"><option value="">None</option></select></label>
+      <label>Model <select data-f="model"><option value="">All</option></select></label>
+      <label>Mode <select data-f="mode"><option value="">All</option><option value="create">Create</option><option value="cover">Cover</option><option value="remix">Remix</option><option value="import">Imported</option></select></label>
+      <label>Stars <select data-f="rating"><option value="">Any</option><option value="1">1 or more</option><option value="2">2 or more</option><option value="3">3 or more</option><option value="4">4 or more</option><option value="5">5</option></select></label>
+      <label>Tag <select data-f="tag"><option value="">Any</option></select></label>
+      <label>Length <select data-f="length"><option value="">Any</option><option value="short">Under 1 min</option><option value="mid">1 to 3 min</option><option value="long">3 to 5 min</option><option value="xlong">Over 5 min</option></select></label>
+      <label>Made <select data-f="since"><option value="">Any time</option><option value="1">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label>
+      <label>BPM <input data-f="bpm_min" type="number" min="30" max="300" placeholder="from"> to <input data-f="bpm_max" type="number" min="30" max="300" placeholder="to"></label>
+      <label>Sort <select data-f="sort"><option value="">Newest first</option><option value="old">Oldest first</option><option value="rating">Most stars</option><option value="long">Longest</option><option value="title">Name A to Z</option></select></label>
+      <div class="lib-filter-buttons">
+        <button type="button" class="chip" id="lib-save-collection">Save these filters…</button>
+        <button type="button" class="chip" id="lib-clear">Clear filters</button>
+        <button type="button" class="chip danger" id="lib-delete-collection" hidden>Delete this saved filter</button>
+      </div>
+    </div>
+    <!-- M4b: playlists. Drag a song onto a playlist to add it; inside a playlist drag songs to change the order. -->
+    <div class="playlists" id="playlists"></div>
+    <div class="pl-tools">
+      <button type="button" class="chip" id="pl-play">▶ Play all</button>
+      <span id="pl-own" hidden>
+        <button type="button" class="chip" id="pl-rename">Rename</button>
+        <a class="chip" id="pl-export" download>Export (zip)</a>
+        <button type="button" class="chip danger" id="pl-delete">Delete playlist</button>
+        <span class="hint">Drag songs to change the order.</span>
+      </span>
+      <span class="pl-right">
+        <button type="button" class="chip" id="lib-import">Import audio…</button>
+        <input type="file" id="lib-import-input" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aiff,.opus" multiple hidden>
+      </span>
+    </div>
+    <!-- M5: songs chosen with Compare on their card -->
+    <div class="compare-bar" id="compare-bar" hidden>
+      <span id="cmp-text"></span>
+      <button type="button" class="chip active" id="cmp-open">Compare</button>
+      <button type="button" class="chip" id="cmp-clear">Clear</button>
+    </div>
+    <p class="lib-count" id="lib-count"></p>
+    <!-- M10: with a project chosen the library shows its songs; one click shows them all -->
+    <div class="proj-scope" id="proj-scope" hidden><span></span><button type="button" class="chip"></button></div>
+    <div id="library" class="cards"></div>
+    <p id="lib-empty" class="empty" hidden>Nothing here yet. Make something on the left.</p>
+  </section>
+
+  <!-- Prompts (bouwplan M6a): Astral Song Lab's genre templates, your own prompts, and the styles you used.
+       17 Dec: it takes the place of the library while it is open (it used to be a window that blocked the
+       page), so you can still click in the lyrics to put the cursor where a tag should go. Close = library back. -->
+  <section class="panel prompts-panel" id="prompts-panel" aria-label="Prompts" hidden>
+    <div class="pr-top">
+      <h2>Prompts <span class="dim" id="pr-for"></span></h2>
+      <button type="button" class="chip" id="pr-close">Close</button>
+    </div>
+    <div class="pr-bar">
+      <nav class="pr-tabs">
+        <button type="button" class="chip active" data-pr="templates">Genre styles</button>
+        <button type="button" class="chip" data-pr="saved">My styles</button>
+        <button type="button" class="chip" data-pr="history">History</button>
+        <button type="button" class="chip" data-pr="instruments">Instruments</button>
+        <button type="button" class="chip" data-pr="tags">Lyrics tags</button>
+      </nav>
+      <input type="search" id="pr-search" placeholder="Search">
+      <label class="switch" title="Off: Use replaces the style. On: Use adds it after what is there."><input type="checkbox" id="pr-combine"><span>Combine (add to the style)</span></label>
+    </div>
+    <div class="pr-cats" id="pr-cats"></div>
+    <div class="pr-tools" id="pr-saved-tools" hidden>
+      <button type="button" class="chip" id="pr-import">Import…</button>
+      <input type="file" id="pr-import-input" accept=".json,application/json" hidden>
+      <a class="chip" id="pr-export" href="/api/prompts/export" download>Export</a>
+    </div>
+    <p class="hint" id="pr-hint"></p>
+    <div class="pr-list" id="pr-list"></div>
+  </section>
+
+  <!-- Models & settings (bouwplan M3): this PC, models to download, own sounds, paths. 17 Dec: like Prompts and
+       the Graphics card it takes the library's place (it used to be a window over the whole page). Close = library. -->
+  <!-- M10: the project (name, notes, export, delete) and all projects (open, new, import). In the library's place. -->
+  <section class="panel project-panel" id="project-panel" aria-label="Project" hidden>
+    <div class="pr-top">
+      <h2>Project</h2>
+      <button type="button" class="chip" id="pj-close">Close</button>
+    </div>
+    <div id="pj-current" hidden>
+      <label class="field"><span class="label">Name</span><input type="text" id="pj-name" maxlength="60"></label>
+      <label class="field"><span class="label">Notes</span>
+        <textarea id="pj-notes" rows="8" placeholder="Ideas, lyrics in progress, what is still to do…"></textarea></label>
+      <p class="hint" id="pj-info"></p>
+      <div class="pj-row"><span class="label">Export (zip)</span>
+        <a class="chip" id="pj-exp-none" download>Without audio</a>
+        <a class="chip" id="pj-exp-mp3" download>With MP3</a>
+        <a class="chip" id="pj-exp-wav" download>With WAV</a></div>
+      <p class="hint">The zip holds the notes, the settings and every song's recipe, and a list of the models and sounds
+        needed to make them again. Import it here or on another PC.</p>
+      <div class="pj-row"><button type="button" class="chip danger" id="pj-delete">Delete project</button>
+        <span class="hint">The songs stay in your library.</span></div>
+    </div>
+    <p class="hint" id="pj-none">A project keeps the songs, settings and notes of one idea together. Choose one below:
+      what you make then goes into it, the library shows its songs, and the forms keep its settings.</p>
+    <h3>All projects</h3>
+    <div id="pj-list"></div>
+    <div class="pj-row">
+      <button type="button" class="chip" id="pj-new">New project…</button>
+      <button type="button" class="chip" id="pj-import">Import project…</button>
+      <input type="file" id="pj-import-input" accept=".zip,application/zip" hidden>
+    </div>
+    <p class="hint" id="pj-msg"></p>
+  </section>
+
+  <section class="panel models-panel" id="models-panel" aria-label="Models and settings" hidden>
+    <div class="pr-top">
+      <h2>Models &amp; settings</h2>
+      <button type="button" class="chip" id="close-models">Close</button>
+    </div>
+    <!-- UX-review 18 Dec: it was one scroll of 2,900 px (models, sounds, storage, theme, paths): four tabs now -->
+    <nav class="pr-tabs mp-tabs">
+      <button type="button" class="chip" data-mt="models">Models</button>
+      <button type="button" class="chip" data-mt="sounds">Sounds</button>
+      <button type="button" class="chip" data-mt="storage">Storage</button>
+      <button type="button" class="chip" data-mt="settings">Settings</button>
+    </nav>
+    <p class="sheet-intro" id="models-intro" hidden></p>
+    <!-- Final review S6 (19 Dec): the first screen of a fresh install listed PyTorch and ROCm builds before the one thing
+         to do. Models first now; the checks of this PC fold away and open by themselves when one of them fails. -->
+    <section data-mt="models">
+      <h3>Models</h3>
+      <p class="hint">Downloaded from HuggingFace into <code id="models-folder"></code>. One at a time; Stop keeps what came in, and the next download continues from there.</p>
+      <div id="model-rows"></div>
+    </section>
+    <section data-mt="models">
+      <details class="pc-checks" id="pc-checks">
+        <summary><h3>This PC</h3> <span class="dim" id="pc-sum">checking…</span></summary>
+        <ul class="checks" id="system-rows"><li class="dim">Checking…</li></ul>
+      </details>
+    </section>
+    <section data-mt="sounds">
+      <h3>Own sounds (LoRA / LoKr)</h3>
+      <p class="hint">Put a LoRA or LoKr folder in <code id="loras-folder"></code>, then press Refresh. Sounds made for the Standard models do not fit XL, and the other way round.</p>
+      <ul class="checks" id="lora-rows"></ul>
+      <button type="button" class="chip" id="refresh-loras">Refresh</button>
+      <!-- M12: find sounds made for ACE-Step 1.5 on HuggingFace and download them into the folder above -->
+      <h4 class="snd-title">Find sounds on HuggingFace</h4>
+      <form class="snd-bar" id="snd-form" autocomplete="off">
+        <input type="search" id="snd-q" placeholder="e.g. techno, trance, lofi, piano (empty = all)">
+        <button type="submit" class="chip active">Search</button>
+        <label class="switch" title="Sounds whose maker gives no license: it is not clear what you may do with music made with them"><input type="checkbox" id="snd-all"><span>Also without a license</span></label>
+      </form>
+      <p class="hint" id="snd-hint">Searching asks huggingface.co for the sounds made for ACE-Step 1.5 (only when you
+        press Search). Nothing is downloaded until you choose one.</p>
+      <div id="snd-results"></div>
+    </section>
+    <!-- M9a: what the studio keeps on the disk, and cleaning up. Only the trash can be undone (Put back). -->
+    <section data-mt="storage">
+      <h3>Storage</h3>
+      <p class="hint">What the studio keeps on this PC. Removing something here can not be undone; only a song in the
+        trash can still go back.</p>
+      <table class="hw-info st-rows" id="st-rows"><tr><td class="dim">Measuring…</td></tr></table>
+      <div class="st-box" id="st-trash" hidden>
+        <h4>Trash</h4>
+        <ul class="checks st-list" id="st-trash-list"></ul>
+      </div>
+      <div class="st-box" id="st-dupes" hidden>
+        <h4>The same song twice</h4>
+        <p class="hint">These songs are the very same audio, to the last sample (making a recipe again gives exactly
+          the same song). The oldest is on top; deleting a copy moves it to the trash.</p>
+        <ul class="checks st-list" id="st-dupe-list"></ul>
+      </div>
+      <p class="hint" id="st-msg"></p>
+    </section>
+    <!-- M9b: how the page looks and tells you things. Kept in this browser (localStorage), not on the server. -->
+    <!-- M11: the studio itself. The icon by the clock (right-click) does the same. -->
+    <section data-mt="settings">
+      <h3>Biniru Music Lab <span class="dim" id="studio-version"></span></h3>
+      <div class="studio-row">
+        <button type="button" class="chip" id="studio-restart">Restart</button>
+        <button type="button" class="chip" id="studio-quit">Quit</button>
+        <button type="button" class="chip" id="studio-log">Copy log</button>
+        <button type="button" class="chip" id="studio-log-folder">Open the log folder</button>
+      </div>
+      <p class="hint" id="studio-msg"></p>
+      <p class="hint">Quit stops the studio and frees the graphics card. The icon by the clock does the same (right-click
+        it; not there? click the ^ arrow next to the clock). Something went wrong? Copy log, then open an issue on the
+        Biniru Music Lab page on GitHub (the link is in README.md) and paste it there. Check it first: it can contain
+        folder names from this PC.</p>
+    </section>
+    <section data-mt="settings">
+      <h3>This page</h3>
+      <div class="page-set">
+        <label>Look
+          <select id="set-theme">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+            <option value="system">Like Windows</option>
+          </select></label>
+        <label class="switch"><input type="checkbox" id="set-sound"><span>A sound when all jobs are done</span></label>
+        <label class="switch"><input type="checkbox" id="set-notify"><span>A Windows notification when all jobs are done
+          (also when this page is in the background)</span></label>
+      </div>
+      <p class="hint" id="set-msg"></p>
+      <p class="hint">Keys: <kbd>Space</kbd> play / pause · <kbd>←</kbd> <kbd>→</kbd> 5 seconds back / forward ·
+        <kbd>/</kbd> search the library · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> make (Create, Remix or Cover) ·
+        <kbd>Esc</kbd> close a panel. Only Ctrl+Enter works while you type in a field.</p>
+      <p class="hint">The forms remember what you typed (style, lyrics, settings), also after closing the page.</p>
+    </section>
+    <section data-mt="settings">
+      <h3>Paths</h3>
+      <form id="paths-form" autocomplete="off"></form>
+      <p class="hint" id="paths-msg"></p>
+    </section>
+  </section>
+
+  <!-- Graphics card (bouwplan M8a): what the card does now, who holds its memory, what the last job used, and what
+       this PC is. Like Prompts it takes the place of the library while it is open; Close = the library comes back. -->
+  <section class="panel hw-panel" id="hw-panel" aria-label="Graphics card" hidden>
+    <div class="pr-top">
+      <h2>Graphics card <span class="dim" id="hw-name"></span></h2>
+      <button type="button" class="chip" id="hw-close">Close</button>
+    </div>
+    <nav class="pr-tabs hw-tabs">
+      <button type="button" class="chip active" data-hw="now">Now</button>
+      <button type="button" class="chip" data-hw="bench">Benchmark</button>
+    </nav>
+    <div id="hw-now">
+    <p class="hint">Live, the last 3 minutes. Read from your own PC only; the studio changes nothing on the card.</p>
+    <div class="hw-tiles" id="hw-tiles"></div>
+    <h3>Video memory</h3>
+    <div class="hw-bar" id="hw-bar"></div>
+    <ul class="hw-users" id="hw-users"></ul>
+    <h3>Last job</h3>
+    <p class="hw-last" id="hw-last"></p>
+    <h3>This PC</h3>
+    <table class="hw-info" id="hw-info"></table>
+    <div class="hw-copy-row">
+      <button type="button" class="chip" id="hw-copy">Copy system info</button>
+      <span class="hint" id="hw-copied">for a bug report or a forum post: no names, no folders</span>
+    </div>
+    <p class="hint" id="hw-sources"></p>
+    </div>
+
+    <!-- M8b: benchmark. One fixed job per model, the same on every PC; a score card to share yourself (no upload). -->
+    <div id="hw-bench" hidden>
+      <h3>Run the benchmark</h3>
+      <p class="hint" id="bench-what"></p>
+      <div class="bench-models" id="bench-models"></div>
+      <div class="hw-copy-row">
+        <button type="button" class="chip active" id="bench-run">Run benchmark</button>
+        <label class="hint">Runs per model
+          <select id="bench-runs">
+            <option value="2" selected>2 (average and spread)</option>
+            <option value="1">1 (quick)</option>
+          </select></label>
+        <span class="hint" id="bench-est"></span>
+      </div>
+      <p class="bench-status" id="bench-status" hidden></p>
+      <h3>Your score card</h3>
+      <p class="hint" id="bench-card-empty">No benchmark yet. Run it once to get a card you can share.</p>
+      <canvas class="bench-card" id="bench-card" width="1200" height="675" hidden></canvas>
+      <div class="hw-copy-row" id="bench-card-tools" hidden>
+        <button type="button" class="chip" id="bench-png">Download image</button>
+        <button type="button" class="chip" id="bench-copy">Copy as text</button>
+        <span class="hint" id="bench-copied">You share it yourself: nothing is uploaded.</span>
+      </div>
+      <h3>Everything made on this PC</h3>
+      <p class="hint">All your own jobs (other prompts and lengths), not the benchmark: so the numbers differ from the card above.</p>
+      <div class="cmp-diff-wrap"><table class="bench-table" id="bench-table"></table></div>
+      <p class="hint">Time = the model's own work for one minute of music, without loading it (lower is faster).
+        Realtime = how many minutes of music per minute of waiting. Loading = what loading the model adds to a job
+        (YuE2 loads with every job). Video memory: what the studio used, what other programs held at the same time,
+        and the whole card. "Card nearly full" = at least 95 % of the card in use: then a job can come out slower,
+        so compare such a result with care. Energy is estimated from the card's own power, not the whole PC. Older
+        songs: made before the studio measured, so only their time is known.</p>
+    </div>
+  </section>
+</main>
+
+<!-- UX-review 18 Dec: playing only changed the song's own card; once that was scrolled away nothing showed what played
+     or how to stop it. A bar at the bottom, there as soon as something plays. -->
+<footer class="playbar" id="playbar" hidden>
+  <button type="button" class="pb-btn" id="pb-prev" aria-label="Previous song" title="Previous song"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M6 5h2v14H6zM9.5 12 19 5v14z"/></svg></button>
+  <button type="button" class="play pb-play" id="pb-play" aria-label="Play">▶</button>
+  <button type="button" class="pb-btn" id="pb-next" aria-label="Next song" title="Next song"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M16 5h2v14h-2zM5 5l9.5 7L5 19z"/></svg></button>
+  <button type="button" class="pb-title" id="pb-title" title="Show this song in the library"></button>
+  <span class="pb-time" id="pb-time">0:00 / 0:00</span>
+  <input type="range" id="pb-seek" min="0" max="1000" value="0" aria-label="Position in the song">
+  <label class="pb-vol" title="Volume"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4zM16 8.5a4.5 4.5 0 0 1 0 7v-2a2.5 2.5 0 0 0 0-3z"/></svg><input type="range" id="pb-vol" min="0" max="1" step="0.05" value="1" aria-label="Volume"></label>
+</footer>
+<audio id="player" preload="none"></audio>
+<template id="card-tpl">
+  <article class="card">
+    <button class="play" aria-label="Play">▶</button>
+    <div class="card-body">
+      <div class="card-top">
+        <span class="title" title="Click to rename"></span>
+        <span class="badge"></span>
+        <span class="meta"></span>
+        <button class="star" aria-label="Favorite" aria-pressed="false" title="Favorite">♡</button>
+      </div>
+      <div class="card-tags">
+        <span class="stars" aria-label="Stars"><button data-r="1" aria-label="1 star" title="1 star">★</button><button data-r="2" aria-label="2 stars" title="2 stars">★</button><button data-r="3" aria-label="3 stars" title="3 stars">★</button><button data-r="4" aria-label="4 stars" title="4 stars">★</button><button data-r="5" aria-label="5 stars" title="5 stars">★</button></span>
+        <span class="genre"></span>
+        <span class="tagchips"></span>
+      </div>
+      <canvas class="wave" height="44"></canvas>
+      <!-- 7 buttons instead of 11 (16 Dec: Recipe + Prompt, More/Remix/Cover, MP3 + FLAC each together) -->
+      <div class="actions">
+        <!-- UX-review 18 Dec: three buttons instead of seven; the rest (recipe, compare, playlist, project, edit, delete)
+             is in the ⋯ menu -->
+        <button data-act="new" title="More like this, Remix this or Cover this">New from this ▾</button>
+        <button data-act="download">Download ▾</button>
+        <button data-act="compare" class="on" hidden title="Chosen for Compare: click to take it out"></button>
+        <button data-act="more" class="more-btn" aria-label="More: recipe, compare, playlist, edit, delete" title="Recipe, Compare, playlist, project, edit, delete">⋯</button>
+      </div>
+      <form class="editrow" hidden>
+        <label>Name <input name="title" maxlength="80"></label>
+        <label>Genre <input name="genre" maxlength="28"></label>
+        <label>Tags <input name="tags" placeholder="comma between tags"></label>
+        <button type="submit" class="chip">Save</button>
+        <button type="button" class="chip" data-cancel>Cancel</button>
+      </form>
+      <!-- M7, audio tools: measure, trim, fade, loudness. Listening and exporting change nothing in the library;
+           "Save as a new song" adds a copy, the original stays as it is. -->
+      <div class="tools-panel" hidden>
+        <p class="tools-info hint">Measuring…</p>
+        <canvas class="tools-wave" height="72" title="Drag to set the start or the end"></canvas>
+        <div class="tools-row">
+          <label>Start <input name="start" class="t-time" inputmode="decimal"></label>
+          <label>End <input name="end" class="t-time" inputmode="decimal"></label>
+          <button type="button" class="chip" data-t="trim" title="Start and end where the sound begins and stops">Trim silence</button>
+          <button type="button" class="chip" data-t="all">Whole song</button>
+        </div>
+        <div class="tools-row">
+          <label>Fade in <input type="range" name="fade_in" min="0" max="10" step="0.5" value="0"> <span class="t-val">0 s</span></label>
+          <label>Fade out <input type="range" name="fade_out" min="0" max="20" step="0.5" value="0"> <span class="t-val">0 s</span></label>
+          <!-- 17 Dec: one list instead of a switch,
+               −14 LUFS (the streaming standard) chosen from the start; "As it is" keeps the song's own loudness. -->
+          <label>Loudness
+            <select name="lufs">
+              <option value="-14" selected>−14 LUFS (streaming, the usual)</option>
+              <option value="-16">−16 LUFS (a bit quieter)</option>
+              <option value="-23">−23 LUFS (broadcast, EBU R128)</option>
+              <option value="-9">−9 LUFS (loud)</option>
+              <option value="">As it is</option>
+            </select></label>
+        </div>
+        <div class="tools-row">
+          <button type="button" class="chip" data-t="listen">▶ Listen to the result</button>
+          <button type="button" class="chip active" data-t="save">Save as a new song</button>
+          <button type="button" class="chip" data-t="export">Export ▾</button>
+          <button type="button" class="chip" data-t="close">Close</button>
+        </div>
+        <p class="tools-report hint"></p>
+      </div>
+      <div class="recipe-panel" hidden>
+        <button type="button" class="chip active" data-use>Use this recipe</button>
+        <span class="hint">puts every setting back in the form on the left</span>
+        <pre class="prompt"></pre>
+      </div>
+    </div>
+  </article>
+</template>
+<script src="/web/app.js"></script>
+</body>
+</html>

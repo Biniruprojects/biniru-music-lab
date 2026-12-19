@@ -1,0 +1,467 @@
+{
+ "source": "Astral Song Lab (Biniru Projects), Prompt Vault genre templates; reused with permission of the author, 16 Dec 2026",
+ "templates": [
+  {
+   "category": "Electronic",
+   "genre": "House",
+   "name": "Deep melodic",
+   "style": "deep house, 122 BPM, warm analog bass, soft keys, light vocal hook, spacious mix, night-club atmosphere, groove-first"
+  },
+  {
+   "category": "Electronic",
+   "genre": "Tech House",
+   "name": "Peak-time roller",
+   "style": "tech house, 126 BPM, rolling bassline, percussive hats, vocal chops, dark club energy, minimal melodic content, driving groove"
+  },
+  {
+   "category": "Electronic",
+   "genre": "Techno",
+   "name": "Berlin warehouse",
+   "style": "techno, 132 BPM, hypnotic loop, deep sub bass, industrial textures, raw analog warmth, no vocals, warehouse atmosphere"
+  },
+  {
+   "category": "Electronic",
+   "genre": "Drum and Bass",
+   "name": "Liquid DnB",
+   "style": "liquid drum and bass, 174 BPM, rolling amen break, deep sub bass, soulful vocal chops, warm pads, jazzy chords, smooth flow"
+  },
+  {
+   "category": "Electronic",
+   "genre": "Drum and Bass",
+   "name": "Neurofunk dark",
+   "style": "neurofunk drum and bass, 174 BPM, distorted reese bass, mechanical drums, sci-fi atmosphere, glitchy textures, no vocals"
+  },
+  {
+   "category": "Electronic",
+   "genre": "Garage",
+   "name": "UK 2-step",
+   "style": "UK garage 2-step, 130 BPM, shuffled drums, sub bass wobble, soulful vocal chops, smooth keys, late-90s London vibe"
+  },
+  {
+   "category": "Electronic",
+   "genre": "Future Bass",
+   "name": "Euphoric drops",
+   "style": "future bass, 150 BPM, supersaw chords, pitched vocal chops, big drop, euphoric energy, trap-style hats, melodic build"
+  },
+  {
+   "category": "Electronic",
+   "genre": "EDM Trap",
+   "name": "Festival banger",
+   "style": "festival trap, 140 BPM, 808 bass drops, vocal chant samples, big-room synth stabs, energetic build-ups, no full lyrics"
+  },
+  {
+   "category": "Electronic",
+   "genre": "Dubstep",
+   "name": "Heavy wobble",
+   "style": "dubstep, 140 BPM, half-time drums, heavy wobble bass, growling LFO modulation, sci-fi atmosphere, no vocals, aggressive drops"
+  },
+  {
+   "category": "Electronic",
+   "genre": "Synthwave",
+   "name": "Neon cruise",
+   "style": "synthwave, 110 BPM, analog pads, gated snare, neon-city atmosphere, lead synth melody, 80s film aesthetic, optional vocoder hook"
+  },
+  {
+   "category": "Electronic",
+   "genre": "Vaporwave",
+   "name": "Mall nostalgia",
+   "style": "vaporwave, 70 BPM, pitched-down 80s samples, lush reverb, slow groove, dreamy synths, no vocals, retro-futurist atmosphere"
+  },
+  {
+   "category": "Electronic",
+   "genre": "IDM",
+   "name": "Glitched textures",
+   "style": "IDM intelligent dance music, 120 BPM, broken beat patterns, granular synthesis, melodic fragments, complex rhythms, no vocals"
+  },
+  {
+   "category": "Trance & Psy",
+   "genre": "Goa Trance",
+   "name": "Night-desert acid",
+   "style": "goa trance, 145 BPM, acid 303 lead, tribal percussion, modular synths, night-desert atmosphere, no lyrics, psychedelic breakdown mid-track, analog warmth"
+  },
+  {
+   "category": "Trance & Psy",
+   "genre": "Psytrance",
+   "name": "Forest night full-on",
+   "style": "full-on psytrance, 140 BPM, rolling bassline, forest atmosphere, crystalline leads, tight kick-bass interplay, subtle vocal samples, no full vocals"
+  },
+  {
+   "category": "Trance & Psy",
+   "genre": "Uplifting Trance",
+   "name": "Stadium uplifter",
+   "style": "uplifting trance, 138 BPM, soaring lead melody, big breakdown, euphoric chord progression, female vocal hook, supersaw stack, festival energy"
+  },
+  {
+   "category": "Trance & Psy",
+   "genre": "Progressive Trance",
+   "name": "Night drive",
+   "style": "progressive trance, 132 BPM, rolling bassline, hypnotic arpeggios, warm evolving pads, long build-ups, subtle female vocal chops, deep club atmosphere"
+  },
+  {
+   "category": "Trance & Psy",
+   "genre": "Vocal Trance",
+   "name": "Emotional anthem",
+   "style": "vocal trance, 136 BPM, emotional female vocal, soaring supersaw chords, piano breakdown, euphoric drop, polished festival production"
+  },
+  {
+   "category": "Trance & Psy",
+   "genre": "Eurotrance",
+   "name": "2000s club anthem",
+   "style": "2000s eurotrance, 138 BPM, euphoric synth lead, driving offbeat bass, uplifting female vocal hook, club anthem energy, clean production"
+  },
+  {
+   "category": "Trance & Psy",
+   "genre": "Tech Trance",
+   "name": "Peak-time drive",
+   "style": "tech trance, 140 BPM, driving percussive groove, acid stabs, hard-hitting kick, dark synth riffs, minimal vocals, peak-time energy"
+  },
+  {
+   "category": "Hip-Hop",
+   "genre": "Boom Bap",
+   "name": "90s NY underground",
+   "style": "boom bap hip-hop, 90 BPM, dusty sample loop, hard snare, deep kick, jazzy piano stab, vinyl crackle, conscious lyrics, NY 90s vibe"
+  },
+  {
+   "category": "Hip-Hop",
+   "genre": "Trap",
+   "name": "Atlanta modern",
+   "style": "trap, 140 BPM, 808 bass slides, rolling hi-hats, dark melodic loop, autotuned vocal flow, ad-libs, modern Atlanta sound"
+  },
+  {
+   "category": "Hip-Hop",
+   "genre": "Drill",
+   "name": "Sliding bass",
+   "style": "drill, 140 BPM, sliding 808 bass, sparse melodic loop, fast hi-hat rolls, aggressive flow, dark atmosphere, UK or NY style"
+  },
+  {
+   "category": "Hip-Hop",
+   "genre": "Lo-fi Hip-Hop",
+   "name": "Rainy window beats",
+   "style": "lo-fi hip-hop, 85 BPM, jazzy piano loop, vinyl crackle, rain ambience, warm bass, soft drum shuffle, no vocals, study atmosphere"
+  },
+  {
+   "category": "Hip-Hop",
+   "genre": "Conscious Rap",
+   "name": "Thoughtful flow",
+   "style": "conscious hip-hop, 88 BPM, soulful sample, live drums, smooth bass, introspective vocal, jazz-influenced production"
+  },
+  {
+   "category": "Hip-Hop",
+   "genre": "Cloud Rap",
+   "name": "Hazy float",
+   "style": "cloud rap, 70 BPM, ethereal synth pads, distant 808s, washed-out vocal, dreamy reverb, melancholic vibe"
+  },
+  {
+   "category": "Hip-Hop",
+   "genre": "Phonk",
+   "name": "Drift cars night",
+   "style": "phonk, 130 BPM, cowbell percussion, distorted Memphis vocal samples, dark 808 bass, driving night-drive energy"
+  },
+  {
+   "category": "Pop",
+   "genre": "Synth-pop",
+   "name": "80s polish",
+   "style": "synth-pop, 118 BPM, analog poly synths, gated snare, melodic hook, catchy female vocal, 80s production, radio-friendly"
+  },
+  {
+   "category": "Pop",
+   "genre": "Dance-pop",
+   "name": "Modern club hit",
+   "style": "dance-pop, 124 BPM, four-on-the-floor kick, big synth lead, female vocal hook, polished pop chorus, festival-ready drop"
+  },
+  {
+   "category": "Pop",
+   "genre": "Indie Pop",
+   "name": "Bedroom dreamy",
+   "style": "indie pop, 110 BPM, jangly clean guitar, lo-fi drums, dreamy reverb, soft male or female vocal, intimate atmosphere"
+  },
+  {
+   "category": "Pop",
+   "genre": "Bedroom Pop",
+   "name": "Lo-fi intimate",
+   "style": "bedroom pop, 95 BPM, hazy guitar, soft drum machine, breathy vocal, casual delivery, intimate home-recording feel"
+  },
+  {
+   "category": "Pop",
+   "genre": "K-Pop",
+   "name": "Modern girl-group",
+   "style": "K-pop, 120 BPM, energetic synth lead, multi-vocal layering, English-Korean hook, glossy production, dance-pop structure"
+  },
+  {
+   "category": "Pop",
+   "genre": "Pop Punk",
+   "name": "2000s nostalgia",
+   "style": "pop punk, 160 BPM, distorted power chords, fast snare, melodic vocal, sing-along chorus, 2000s teen-angst energy"
+  },
+  {
+   "category": "Pop",
+   "genre": "Hyperpop",
+   "name": "Maximalist glitch",
+   "style": "hyperpop, 160 BPM, pitched-up vocals, distorted 808s, glitchy synths, maximalist chaos, internet-era aesthetic"
+  },
+  {
+   "category": "Rock",
+   "genre": "Alt Rock",
+   "name": "90s anthemic",
+   "style": "alternative rock, 130 BPM, distorted guitar riff, driving drums, melodic male vocal, anthemic chorus, 90s production"
+  },
+  {
+   "category": "Rock",
+   "genre": "Indie Rock",
+   "name": "Garage energy",
+   "style": "indie rock, 140 BPM, raw guitar tone, energetic drums, conversational male vocal, garage-band intimacy"
+  },
+  {
+   "category": "Rock",
+   "genre": "Post-Rock",
+   "name": "Cinematic build",
+   "style": "post-rock, 100 BPM, atmospheric guitar layers, slow dynamic build, no vocals, cinematic climax, reverb-soaked, instrumental epic"
+  },
+  {
+   "category": "Rock",
+   "genre": "Stoner Rock",
+   "name": "Desert fuzz",
+   "style": "stoner rock, 90 BPM, fuzzy bass, heavy guitar riff, swaggering tempo, desert atmosphere, raw vocal, vintage warmth"
+  },
+  {
+   "category": "Rock",
+   "genre": "Grunge",
+   "name": "Seattle 90s",
+   "style": "grunge, 120 BPM, distorted guitar, heavy bass, dynamic loud-quiet shifts, raw male vocal, Seattle 90s grit"
+  },
+  {
+   "category": "Rock",
+   "genre": "Classic Rock",
+   "name": "70s arena",
+   "style": "classic rock, 120 BPM, electric guitar lead, driving drums, prominent bass, anthemic male vocal, 70s arena rock energy"
+  },
+  {
+   "category": "Metal",
+   "genre": "Heavy Metal",
+   "name": "Classic NWOBHM",
+   "style": "heavy metal, 140 BPM, dual guitar harmonies, galloping drums, soaring male vocal, classic NWOBHM aesthetic"
+  },
+  {
+   "category": "Metal",
+   "genre": "Doom Metal",
+   "name": "Slow dirge",
+   "style": "doom metal, 60 BPM, downtuned guitar, crushing slow riffs, mournful vocal, occult atmosphere, heavy reverb"
+  },
+  {
+   "category": "Metal",
+   "genre": "Black Metal",
+   "name": "Atmospheric tremolo",
+   "style": "atmospheric black metal, 180 BPM, tremolo-picked guitar, blast beats, shrieked vocal, cold forest atmosphere, lo-fi raw production"
+  },
+  {
+   "category": "Metal",
+   "genre": "Death Metal",
+   "name": "Brutal precision",
+   "style": "death metal, 200 BPM, downtuned guitar, double-kick blast beats, guttural growl vocal, brutal precision, no melodic vocals"
+  },
+  {
+   "category": "Metal",
+   "genre": "Djent",
+   "name": "Polyrhythmic",
+   "style": "djent, 130 BPM, palm-muted polyrhythmic riffs, 8-string guitar, mechanical drums, atmospheric clean breaks, technical precision"
+  },
+  {
+   "category": "Metal",
+   "genre": "Power Metal",
+   "name": "Epic fantasy",
+   "style": "power metal, 160 BPM, soaring melodic guitar leads, galloping double-kick, epic male vocal, fantasy-themed lyrics, symphonic elements"
+  },
+  {
+   "category": "R&B & Soul",
+   "genre": "Neo-Soul",
+   "name": "Smooth groove",
+   "style": "neo-soul, 90 BPM, warm Rhodes piano, live bass groove, smooth female vocal, jazzy chord progression, sensual atmosphere"
+  },
+  {
+   "category": "R&B & Soul",
+   "genre": "Modern R&B",
+   "name": "Atmospheric ballad",
+   "style": "modern R&B, 75 BPM, atmospheric synth pads, sparse 808 drums, intimate vocal with autotune, melancholic ballad, reverb-heavy"
+  },
+  {
+   "category": "R&B & Soul",
+   "genre": "Funk",
+   "name": "Classic 70s",
+   "style": "funk, 110 BPM, slap bass, tight horn section, syncopated drums, soulful vocal, 70s classic funk groove"
+  },
+  {
+   "category": "R&B & Soul",
+   "genre": "Disco",
+   "name": "Late 70s dancefloor",
+   "style": "disco, 120 BPM, four-on-the-floor kick, string section, funky bassline, falsetto vocal hook, late 70s dancefloor energy"
+  },
+  {
+   "category": "R&B & Soul",
+   "genre": "Motown",
+   "name": "60s soul classic",
+   "style": "motown soul, 115 BPM, tambourine, walking bassline, horn stabs, group vocal harmonies, 60s Detroit sound"
+  },
+  {
+   "category": "Jazz & Blues",
+   "genre": "Smooth Jazz",
+   "name": "Lounge evening",
+   "style": "smooth jazz, 95 BPM, soft saxophone lead, warm piano, brushed drums, walking bass, lounge atmosphere, no vocals"
+  },
+  {
+   "category": "Jazz & Blues",
+   "genre": "Acid Jazz",
+   "name": "90s club fusion",
+   "style": "acid jazz, 110 BPM, jazzy keys, funk bassline, live drums, occasional rapped or sung vocal, 90s club fusion energy"
+  },
+  {
+   "category": "Jazz & Blues",
+   "genre": "Bebop",
+   "name": "40s fast swing",
+   "style": "bebop jazz, 220 BPM, fast swing rhythm, virtuosic alto sax, walking upright bass, brushed drums, 1940s NY club energy"
+  },
+  {
+   "category": "Jazz & Blues",
+   "genre": "Bossa Nova",
+   "name": "Rio sunset",
+   "style": "bossa nova, 100 BPM, nylon guitar, soft brushes, gentle Portuguese-style vocal, warm classical guitar, Rio sunset mood"
+  },
+  {
+   "category": "Jazz & Blues",
+   "genre": "Delta Blues",
+   "name": "Acoustic raw",
+   "style": "delta blues, 85 BPM, slide acoustic guitar, raw male vocal, foot-stomp percussion, lonely southern atmosphere, 1930s feel"
+  },
+  {
+   "category": "Jazz & Blues",
+   "genre": "Electric Blues",
+   "name": "Chicago style",
+   "style": "electric blues, 95 BPM, wailing electric guitar, harmonica, walking bass, soulful male vocal, Chicago juke-joint vibe"
+  },
+  {
+   "category": "Folk & Country",
+   "genre": "Folk",
+   "name": "Acoustic storyteller",
+   "style": "acoustic folk, 95 BPM, fingerpicked acoustic guitar, soft male or female vocal, intimate storytelling lyrics, no drums, sparse production"
+  },
+  {
+   "category": "Folk & Country",
+   "genre": "Folk Electronic",
+   "name": "Dawn acoustic",
+   "style": "folk electronic, 95 BPM, acoustic guitar, warm pads, dawn atmosphere, soft female vocal, poetic lyrics, organic percussion"
+  },
+  {
+   "category": "Folk & Country",
+   "genre": "Modern Country",
+   "name": "Stadium country-pop",
+   "style": "modern country, 120 BPM, electric and acoustic guitar mix, driving drums, big chorus, male vocal with southern accent, radio-friendly polish"
+  },
+  {
+   "category": "Folk & Country",
+   "genre": "Outlaw Country",
+   "name": "70s raw honest",
+   "style": "outlaw country, 105 BPM, steel guitar, walking bass, brushed drums, gritty male vocal, 1970s Waylon-style attitude"
+  },
+  {
+   "category": "Folk & Country",
+   "genre": "Bluegrass",
+   "name": "Mountain pickin'",
+   "style": "bluegrass, 130 BPM, fast banjo picking, mandolin, fiddle, upright bass, high-lonesome male vocal harmonies, Appalachian energy"
+  },
+  {
+   "category": "Folk & Country",
+   "genre": "Americana",
+   "name": "Roots indie",
+   "style": "americana, 95 BPM, slide guitar, gentle drums, harmonica, soulful male vocal, roots-rock atmosphere, dust-and-whiskey feel"
+  },
+  {
+   "category": "World",
+   "genre": "Reggae",
+   "name": "Jamaica root",
+   "style": "reggae, 75 BPM, offbeat guitar skank, deep bass groove, lazy drum shuffle, soulful male vocal, conscious roots lyrics, Jamaica 70s vibe"
+  },
+  {
+   "category": "World",
+   "genre": "Dub",
+   "name": "Studio echo",
+   "style": "dub reggae, 75 BPM, sparse drum and bass, heavy delay and reverb effects, melodica fragments, studio-as-instrument approach, no full vocals"
+  },
+  {
+   "category": "World",
+   "genre": "Afrobeat",
+   "name": "Fela groove",
+   "style": "afrobeat, 115 BPM, polyrhythmic percussion, horn section, electric guitar riffs, group vocals, extended jam structure, Fela-influenced groove"
+  },
+  {
+   "category": "World",
+   "genre": "Latin",
+   "name": "Reggaeton modern",
+   "style": "reggaeton, 95 BPM, dembow drum pattern, dark synth bass, autotuned Spanish vocal, melodic hook, modern Latin pop production"
+  },
+  {
+   "category": "World",
+   "genre": "Salsa",
+   "name": "NY classic",
+   "style": "salsa, 180 BPM, fast brass arrangements, montuno piano, congas and timbales, Spanish male vocal, NY classic style energy"
+  },
+  {
+   "category": "World",
+   "genre": "Flamenco",
+   "name": "Andalusian fire",
+   "style": "flamenco, 120 BPM, classical guitar with rasgueado, palmas hand-claps, passionate Spanish vocal, Andalusian fire"
+  },
+  {
+   "category": "World",
+   "genre": "Indian Classical",
+   "name": "Raga evening",
+   "style": "indian classical, 80 BPM, sitar lead, tabla rhythm, drone tanpura, evening raga atmosphere, no Western vocals, meditative atmosphere"
+  },
+  {
+   "category": "Ambient & Cinematic",
+   "genre": "Ambient",
+   "name": "Floating drones",
+   "style": "ambient, slow evolving drones, deep reverb, no percussion, dreamlike atmosphere, long textural evolution, no vocals, organic and synthetic blend"
+  },
+  {
+   "category": "Ambient & Cinematic",
+   "genre": "Dark Ambient",
+   "name": "Cavernous unease",
+   "style": "dark ambient, no tempo, low drones, cavernous reverb, distant industrial textures, unsettling atmosphere, no vocals, horror-film mood"
+  },
+  {
+   "category": "Ambient & Cinematic",
+   "genre": "Drone",
+   "name": "Single tone meditation",
+   "style": "drone, no tempo, sustained tonal cluster, slow harmonic evolution, deep listening, no percussion, no vocals, meditative immersion"
+  },
+  {
+   "category": "Ambient & Cinematic",
+   "genre": "Cinematic",
+   "name": "Orchestral tension",
+   "style": "cinematic orchestral, slow build, string ensemble, deep brass, timpani, rising tension, film-score atmosphere, no lyrics, 3-minute arc"
+  },
+  {
+   "category": "Ambient & Cinematic",
+   "genre": "Trailer Epic",
+   "name": "Hollywood hit",
+   "style": "trailer music, 90 BPM, massive orchestral hits, choir, taiko drums, dramatic build-and-release structure, Hollywood blockbuster scale"
+  },
+  {
+   "category": "Ambient & Cinematic",
+   "genre": "Modern Classical",
+   "name": "Solo piano emotive",
+   "style": "modern classical, solo piano, emotive melodic line, slow tempo, subtle string undercurrent, intimate concert-hall atmosphere"
+  },
+  {
+   "category": "Ambient & Cinematic",
+   "genre": "Berlin School",
+   "name": "Sequencer trance",
+   "style": "berlin school electronic, 100 BPM, sequenced analog synths, slow harmonic shifts, no drums, classic 1970s Berlin School atmosphere, hypnotic"
+  },
+  {
+   "category": "Ambient & Cinematic",
+   "genre": "Psybient",
+   "name": "Forest float",
+   "style": "psybient, 90 BPM, slow tribal drums, deep dub bass, ethereal pads, organic textures, dreamlike progression, no vocals, headphone music"
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+library/
+proeven/uit/
+*.log
+*.tmp
+.cache/
+models/
+settings.json
+settings.json.tmp
+loras/
+logs/

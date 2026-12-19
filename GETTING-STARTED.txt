@@ -1,0 +1,284 @@
+BINIRU MUSIC LAB - make music on your own PC
+============================================
+
+Everything runs on this PC. Nothing is sent to the internet, unless you click for it.
+
+
+YOU NEED
+--------
+- Windows 11.
+- An AMD Radeon graphics card: RX 7000 or RX 9000 series.
+- About 30 GB of free space: the music engine and the first models.
+- Internet the first time: about 14 GB to download, only once.
+
+
+THE VERY FIRST TIME
+-------------------
+1. Double-click  Start-BiniruMusicLab.bat
+2. Does Windows ask if you want to run it? Click  Run .
+   (Or click  More info , then  Run anyway .)
+3. A window says the music engine is not on this PC yet.
+   Press  1  on your keyboard: "Install it for me".
+   (Already have ACE-Step 1.5? Press  2  and choose its folder.)
+4. Wait. The window shows each step and how long it still takes (10 to 30 minutes).
+   It first checks your PC: it stops before the big downloads if something is missing.
+   You may close the window. Start again later: it goes on where it stopped.
+5. Done? The window closes by itself and Biniru Music Lab starts.
+6. A small icon appears by the clock (bottom right of the screen).
+   Don't see it? Click the little arrow  ^  next to the clock. It is in there.
+   Drag the icon from there onto the taskbar: then it always stays in sight.
+7. After a few seconds your browser opens by itself.
+8. There is no model yet. The page opens  Models & settings  by itself.
+9. Click  Download (10.1 GB)  at  ACE-Step 1.5 starter pack .
+10. You may click  Close : the download goes on.
+    Top right you see how far it is ("Downloading ... %").
+11. Done? At  Model  (top left) it now says  Standard (fast) . You can start.
+
+
+START (every next time)
+-----------------------
+1. Double-click  Start-BiniruMusicLab.bat
+2. A small icon appears by the clock. Not there? Click the arrow  ^  next to the clock.
+3. After a few seconds your browser opens by itself.
+4. Top right it says "Loading models...".
+5. Wait until it says "Ready". That takes about a minute.
+
+
+STOP
+----
+1. Right-click the icon by the clock. (Not there? Click the arrow  ^  next to the clock.)
+2. Click  Quit
+Or in the page: click  Models & settings , click  Settings , click  Quit .
+The graphics card is free again.
+
+
+WHICH MODEL?
+------------
+Top left it says  Model . Only the models you downloaded are in the list.
+- Standard (fast)        = the fastest. Comes with the starter pack.
+- Standard best (slower) = more detail, about 6 times slower.
+- XL                     = bigger model, fuller sound. Loading takes about 40 seconds;
+                           after that it is about as fast as Standard (on a 16 GB card).
+- XL best (slower)       = the best quality, the slowest.
+- Base, XL base          = for training your own sound. Slow.
+- YuE2                   = sings English (or Mandarin). Only there if you installed it.
+Under the model it says how fast it is and what its licence is.
+More models: click  Models & settings , click  Models .
+Switch to another model? It loads the new one first. That takes about a minute.
+
+
+MAKE A NEW SONG
+---------------
+1. Click  Create  (top left).
+2. Click the list  Choose a style...  and pick a style.
+   Or type in the box under it what you want to hear. As wild as you like.
+3. Look under the box:
+   - "Fits" = good.
+   - "Too long" = the model does not read all of it. Make the text shorter.
+4. Want your own name for the song? Type it in  Title . Empty = a name is made from the style.
+5. Type your words in  Lyrics .
+   No singing? Switch on  Instrumental .
+6. Want a fixed length? Switch off  Auto  and move the slider.
+7. Click the big button at the bottom:  Create
+8. On the right you see a bar with what it is doing.
+   (In a narrow window that is below, not on the right.)
+9. Done? The new songs appear in the  Library  on the right (or below).
+
+
+REMIX A SONG YOU HAVE
+---------------------
+1. Click  Remix a song  (top left).
+2. Drag an mp3 or wav into the big box.
+   Or click the box and choose a file.
+3. Only a part of the song? Drag the two orange lines on the wave to the start and the end.
+   Or type a time at  From  and  To , like 1:30 (or in seconds: 90).
+   Click  Listen to the selection  to hear that part.
+4. Move  Keep from original :
+   - to the left  = mostly the new style.
+   - to the right = stays closer to the original.
+5. Type in  New style  how it must sound. Or pick one in  Choose a style...
+6. Click the big button  Remix
+Your own file is never changed. The studio makes a copy.
+
+
+MAKE A COVER (the melody stays, the style is new)
+-------------------------------------------------
+This needs YuE2. It sings English (or Mandarin).
+No YuE2 yet? Get it once, like this:
+  a. Click  Models & settings  (top right), then  Models .
+  b. At  YuE2 + SheetSage2 , click  Install (15 GB) .
+  c. Read the licence (the weights are for non-commercial use, with a permission for creators like you).
+     Click  Install .
+  d. Wait. The bar shows each step. You may click  Close  and make music meanwhile.
+  e. Done? Click  Restart now . Cover a song works after that.
+1. Click  Cover a song  (top left).
+2. Step 1 - The song: drag an mp3 or wav into the big box.
+   6 minutes or shorter? It starts reading the song by itself.
+   Longer? Drag the orange lines to the part you want, then click  Read the song .
+   The first time, reading takes a few minutes. After that it remembers the song.
+   Done? Under the button it says "Read:" with the key and the BPM.
+3. Step 2 - Style: pick a style in  Choose a style...
+   The box under it fills itself. You may change that text.
+4. Step 3 - Lyrics: click  Find lyrics . The studio looks up the lyrics on lrclib.net.
+   It only sends the artist and the title, and only when you click.
+   Starts with the chorus instead of the start of the song? Click  Other version  until it is right.
+   Nothing found? Change  Artist  and  Title  and click  Search .
+   You can also paste the lyrics yourself in  Lyrics  and click  Fit lyrics to the song .
+5. Check the lyrics. They have headings like [Verse] and [Chorus], in the order of the song.
+   A line in the wrong place? Just move it.
+6. Click the big button  Create cover
+A cover takes about as long as the song itself.
+
+
+THE LIBRARY (on the right, or below in a narrow window)
+------------------------------------------------------
+- Triangle      = play. Click in the wave to jump. The bar at the bottom plays the next song.
+- Stars         = how good you think it is.
+- Heart         = favorite. The chip  Favorites  shows only those.
+- New from this = more like this, remix it, or make a cover of it.
+- Download      = MP3, FLAC or WAV.
+- ...           = more: the recipe (every setting), Compare, playlist, project, name,
+                  trim / fade / loudness, Delete.
+- Filters       = by model, rating, tag, length... Keep a set of filters: click  Save these filters... .
+                  Use it again later at  Saved filter .
+
+
+PROJECTS (everything of one idea together)
+------------------------------------------
+Make a project:
+1. Click  Projects...  (top).
+2. Click  New project...
+3. Type a name and click  Create
+While a project is chosen:
+- everything you make goes into it.
+- the Library shows only its songs. See everything? Click  Show all songs .
+- it remembers your model, sound, tab and what is in the boxes.
+Back to working without a project:
+1. Click  Projects...
+2. Click  No project
+Notes, export, delete: click  Projects... . It is all in that panel.
+
+
+STYLES IN THE LIST (Choose a style...)
+--------------------------------------
+Add your own style:
+1. Type your style in the  Style  box.
+2. Click  Save this style  under the box.
+3. Type a name and click  Save
+   Your style is now at the top of the list, under  My styles .
+Take a built-in style out of the list:
+1. Pick  Edit this list...  at the bottom of the list.
+2. Click  Hide  at the style.
+Put it back: click  Hidden  and then  Put back .
+More styles, instruments and lyrics tags: click  Prompts...  under the  Style  box.
+
+
+SOUNDS (LoRAs from other makers)
+--------------------------------
+1. Click  Models & settings  (top right).
+2. Click  Sounds
+3. Type a genre, like  techno  or  lofi . Empty = all.
+4. Click  Search
+   You only see sounds made for ACE-Step 1.5, and only those with a licence.
+5. Click  Download...  at a sound.
+   You first see its size, its model, its trigger word and its licence.
+6. Done? Pick the sound under  Model , at  Sound .
+
+
+YOUR GRAPHICS CARD
+------------------
+Top right is a button with the name of your card (it says  Graphics card  until it knows it).
+1. Click it.
+2. Now  = load, temperature, power and video memory of the last 3 minutes,
+          and what the last song needed.
+3. Click  Benchmark  to see how fast each model is on your card.
+   Click  Run benchmark . It takes a few minutes per model; the page says how long.
+   You get a score card you can save as a picture. Nothing is uploaded.
+
+
+SPACE AND THE TRASH
+-------------------
+1. Click  Models & settings  (top right).
+2. Click  Storage
+   It shows how much space your songs, the trash and the rest take.
+Everything that removes something for good asks first.
+
+
+A NEW VERSION
+-------------
+Your songs, models and settings stay. Do it like this:
+1. Stop the studio first (see STOP).
+2. Unpack the new version into the SAME folder as the old one.
+3. Windows asks what to do with files that are already there? Click  Replace the files in the destination .
+4. Double-click  Start-BiniruMusicLab.bat
+Never delete these, they are yours:
+- the folder  library        (your songs)
+- the folder  models         (the downloaded models, 10 GB or more)
+- the folder  loras          (your sounds)
+- the folder  ACE-Step-1.5   (if it is next to this file)
+- the file    settings.json  (your folders and settings)
+The music engine is not in this folder (it is in your AppData folder): a new version keeps it.
+
+
+REMOVE BINIRU MUSIC LAB
+-----------------------
+1. Stop the studio first (see STOP).
+2. Open the folder  install  in this folder.
+3. Double-click  Uninstall.bat  and press  Y . That removes the music engine (about 12 GB).
+4. Want to keep your songs? Copy the folder  library  somewhere else.
+5. Delete this whole folder.
+
+
+KEYS
+----
+- Space        = play / pause
+- Arrow left   = 5 seconds back.   Arrow right = 5 seconds forward.
+- /            = search the Library
+- Ctrl + Enter = make (Create, Remix or Cover). Also works while you type.
+- Esc          = close a panel on the right
+
+
+SOMETHING IS WRONG? TELL US
+---------------------------
+1. Click  Models & settings , click  Settings , click  Copy log .
+2. Open this page in your browser:
+   https://github.com/Biniruprojects/biniru-music-lab/issues
+3. Click  New issue . (You need a free GitHub account for this.)
+4. Say what you did and what happened. Paste the log under it.
+The log can hold folder names of your PC. Look at it before you post it.
+
+
+CLICKED WRONG?
+--------------
+- Deleted a song by accident?
+  Click  Models & settings , click  Storage , click  Show  at  Trash .
+  Click  Put back  at that song.
+- The page is gone or empty?
+  Click the icon by the clock (or first the arrow  ^  next to the clock).
+  Or double-click  Start-BiniruMusicLab.bat  again.
+- The page says "Biniru Music Lab is not running"?
+  Double-click  Start-BiniruMusicLab.bat . The page comes back by itself.
+  Did it stop on its own? The file  logs\music-lab.log  in the studio folder says why.
+- The page says "Biniru Music Lab was updated"?
+  Click  Restart now .
+- Red text "Models failed to load"?
+  Right-click the icon by the clock and click  Restart .
+  Still red? See SOMETHING IS WRONG? TELL US.
+- A message "Biniru Music Lab could not start"?
+  Click  Yes  to see the log. The last lines usually say why.
+- The installing window says "Something went wrong"?
+  Read what it says: it tells you what to do. Then double-click  Start-BiniruMusicLab.bat  again
+  and press  1 : it goes on where it stopped.
+  Still stuck? The file  logs\install.log  says what happened. Attach it when you ask for help.
+- Clicked Stop while YuE2 installed, or the studio closed?
+  Click  Continue install  at YuE2 (Models & settings, Models). What came in is kept.
+- Pressed  3  or closed the installing window by accident?
+  Double-click  Start-BiniruMusicLab.bat  again and press  1 . Nothing is lost.
+- Chose the wrong ACE-Step folder in the window?
+  Click  Models & settings , click  Settings . Change it at  Paths , click  Save paths , then  Restart .
+- The bar takes long?
+  That is normal. A long song takes minutes. Let it work.
+- Red text "Read the song first" (Cover)?
+  Click  Read the song  and wait until "Read:" appears.
+- After a cover, Create or Remix takes a bit longer?
+  That is right. It first loads its own models again (about half a minute).
