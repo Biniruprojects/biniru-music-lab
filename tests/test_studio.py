@@ -115,6 +115,21 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(self.kaal.get("/", headers={"Host": "testserver"}).status_code, 403)
         self.assertEqual(self.kaal.get("/api/status", headers={"Host": "localhost:7870"}).status_code, 200)
 
+    def test_zonder_lengte_wordt_geweigerd(self):
+        """1.0.1: een body in stukjes (Transfer-Encoding: chunked) heeft geen Content-Length; de controle hierboven las
+        dan "0" en liet elke grootte door. Nu 411, en de studio doet er niets mee."""
+        with mock.patch.object(server, "MAX_BODY", 10), mock.patch.object(server, "_exit_soon") as weg:
+            r = self.c.post("/api/studio/quit", content=(b"x" * 100 for _ in range(3)))
+            self.assertEqual(r.status_code, 411)
+            r = self.c.post("/api/library/import", content=iter([b"--x\r\n", b"y" * 100]),
+                            headers={"Content-Type": "multipart/form-data; boundary=x"})
+            self.assertEqual(r.status_code, 411)
+            self.assertIn("size", r.json()["detail"])
+        weg.assert_not_called()
+        with mock.patch.object(server, "_exit_soon") as weg:  # met lengte (zoals de pagina en het icoon) gaat het door
+            self.assertEqual(self.c.post("/api/studio/quit", content=b"{}").status_code, 200)
+        weg.assert_called_once()
+
     def test_te_grote_aanvraag_en_upload(self):
         """Eindronde B2: een aanvraag boven MAX_BODY wordt niet gelezen; een bestand boven MAX_BYTES niet bewaard."""
         with mock.patch.object(server, "MAX_BODY", 10):

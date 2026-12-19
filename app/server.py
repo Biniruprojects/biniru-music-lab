@@ -112,6 +112,11 @@ class Guard:
             origin = head.get("origin")
             if origin is not None and origin.lower() != f"http://{host.lower()}":
                 return await _refuse("it came from another website.")(scope, receive, send)
+            if "transfer-encoding" in head:
+                # 1.0.1: a body sent in chunks has no Content-Length, so the check below read "0" and let any size
+                # through. The page and the icon always send the size: a request without it is refused.
+                return await JSONResponse({"detail": "The request did not say its size (Content-Length)."},
+                                          status_code=411)(scope, receive, send)
             size = head.get("content-length", "0")
             if not size.isdigit() or int(size) > MAX_BODY:
                 return await JSONResponse({"detail": f"That is too much at once (more than {MAX_BODY // 1024 ** 3} GB)."},
