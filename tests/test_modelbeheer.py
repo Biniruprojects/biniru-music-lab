@@ -145,10 +145,26 @@ class CatalogusTest(TijdelijkeModelmap):
     def test_songwriter_valt_terug_op_wat_er_is(self):
         self.startpakket()  # heeft alleen de 1.7B
         std = models.DIT_BY_KEY["standard"]
-        self.assertEqual(models.songwriter_for(std), "acestep-5Hz-lm-1.7B")
+        self.assertEqual(models.songwriter_for(std, ram_gb=32), "acestep-5Hz-lm-1.7B")
         maak_model(self.ckpt, "acestep-5Hz-lm-4B")
-        self.assertEqual(models.songwriter_for(std), "acestep-5Hz-lm-4B")
-        self.assertEqual(models.songwriter_for(models.DIT_BY_KEY["xl"]), "acestep-5Hz-lm-1.7B")  # gemeten keuze
+        self.assertEqual(models.songwriter_for(std, ram_gb=32), "acestep-5Hz-lm-4B")
+        self.assertEqual(models.songwriter_for(models.DIT_BY_KEY["xl"], ram_gb=32), "acestep-5Hz-lm-1.7B")  # gemeten
+
+    def test_weinig_geheugen_neemt_de_kleinere_songwriter(self):
+        """21 dec, gemeten: met de 4B houdt de studio ±20 GB RAM in gebruik, met de 1.7B ±13 GB. Onder 24 GB RAM de
+        1.7B; de 4B alleen als er niets anders is."""
+        from unittest import mock
+        self.startpakket()
+        maak_model(self.ckpt, "acestep-5Hz-lm-4B")
+        std = models.DIT_BY_KEY["standard"]
+        self.assertEqual(models.songwriter_for(std, ram_gb=15.9), "acestep-5Hz-lm-1.7B")
+        self.assertEqual(models.songwriter_for(std, ram_gb=31.1), "acestep-5Hz-lm-4B")
+        with mock.patch.object(models, "pc_ram_gb", return_value=15.9):
+            self.assertEqual(models.songwriter_for(std), "acestep-5Hz-lm-1.7B")
+            self.assertIn("uses the 1.7B", next(s for s in models.status() if s["key"] == "lm_4b")["what"])
+        with mock.patch.object(models, "pc_ram_gb", return_value=None):  # niet te lezen: zoals vroeger
+            self.assertEqual(models.songwriter_for(std), "acestep-5Hz-lm-4B")
+            self.assertNotIn("uses the 1.7B", next(s for s in models.status() if s["key"] == "lm_4b")["what"])
 
 
 class SoundsTest(unittest.TestCase):

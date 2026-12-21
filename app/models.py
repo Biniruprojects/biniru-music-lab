@@ -156,9 +156,33 @@ def dit_available(key: str) -> bool:
     return bool(d) and starter_ok() and installed(d.item)
 
 
-def songwriter_for(dit: Dit) -> str:
-    """The preferred songwriter when it is there, otherwise the best one that is."""
+# 21 Dec 2026, measured through the studio (Standard, 10 songs): with the 4B songwriter the studio holds about 20 GB
+# of the PC's memory in use, with the 1.7B about 13 GB. On a PC with 16 GB Windows would move parts to the disk and
+# everything gets slow. Below this much memory the studio takes the smaller songwriter.
+BIG_SONGWRITER_RAM_GB = 24
+
+
+def pc_ram_gb() -> Optional[float]:
+    """The PC's memory in GB, or None when it cannot be read (then nothing changes)."""
+    try:
+        from . import hardware
+        mem = hardware.memory()
+    except Exception:  # noqa: BLE001
+        return None
+    return mem[0] if mem else None
+
+
+def small_memory(ram_gb: Optional[float] = None) -> bool:
+    ram = pc_ram_gb() if ram_gb is None else ram_gb
+    return ram is not None and ram < BIG_SONGWRITER_RAM_GB
+
+
+def songwriter_for(dit: Dit, ram_gb: Optional[float] = None) -> str:
+    """The preferred songwriter when it is there, otherwise the best one that is. On a PC with less than
+    BIG_SONGWRITER_RAM_GB of memory the 4B is the last choice: memory before quality."""
     order = [dit.lm] + [s for s in SONGWRITERS if s != dit.lm]
+    if small_memory(ram_gb) and order[0] == SONGWRITERS[0]:
+        order = order[1:] + order[:1]
     for name in order:
         if has_weights(name):
             return name
@@ -180,9 +204,14 @@ def status() -> list:
     """Every catalog item with what is on disk. Sizes on disk follow junctions (a starter pack can live in the
     ACE-Step folder and is linked into the studio's checkpoints)."""
     out = []
+    small = small_memory()
     for i in CATALOG:
         present = [f for f in i.folders if has_weights(f)]
-        out.append({"key": i.key, "group": i.group, "label": i.label, "what": i.what, "repo": i.repo,
+        what = i.what
+        if small and i.folders == (SONGWRITERS[0],):  # say why the 4B is not used on this PC
+            what += (f" This PC has less than {BIG_SONGWRITER_RAM_GB} GB of memory, so the studio uses the 1.7B "
+                     "instead: the 4B would make Windows move memory to the disk.")
+        out.append({"key": i.key, "group": i.group, "label": i.label, "what": what, "repo": i.repo,
                     "license": i.license, "vram": i.vram, "size_gb": i.size_gb,
                     "installed": installed(i.key), "partial": bool(present) and not installed(i.key),
                     "broken_off": os.path.exists(downloading_marker(i.key)),

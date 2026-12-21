@@ -53,6 +53,73 @@ try:  # the module ACE-Step imports the morph from at call time (service_generat
     _flow_edit.dispatch_flow_edit_overlay = keep_dit_on_card_during(_flow_edit.dispatch_flow_edit_overlay)
 except ImportError:  # another ACE-Step version without flow-edit: nothing to repair
     pass
+
+
+# ---------------------------------------------------------------- memory (RAM) of the songwriter, 21 Dec
+# Measured 21 Dec (Standard: 2B turbo + 4B songwriter, both offloaded): the models take 14 GB, the process held 27.8 GB
+# private / 22.9 GB in use, and this 31 GB PC had 0.9 GB left. Two causes in ACE-Step's songwriter (llm_inference.py),
+# both repaired here without touching the ACE-Step folder:
+# 1. from_pretrained without a dtype loads the 4B in float32 (15.6 GB) and only then converts it to bfloat16 (7.8 GB):
+#    loading took 20.7 s and the float32 copy stayed with the process (+7 GB).
+# 2. Every song with the songwriter moves it to the card and back; model.to("cpu") makes NEW 7.8 GB tensors each time,
+#    and torch's allocator on Windows does not hand the old ones back (ACE-Step PR #1368 shows the same for the DiT).
+_ORIG_AUTO_LM = None
+_ORIG_LM_CONTEXT = LLMHandler._load_model_context
+
+
+class _SongwriterInBf16:
+    """Stands in for transformers' AutoModelForCausalLM inside acestep.llm_inference: the songwriter is loaded straight
+    in bfloat16 on a graphics card (where ACE-Step converts it to bfloat16 anyway), never via a float32 copy."""
+
+    @staticmethod
+    def from_pretrained(*args, **kwargs):
+        if torch.cuda.is_available():
+            kwargs.setdefault("torch_dtype", torch.bfloat16)
+        return _ORIG_AUTO_LM.from_pretrained(*args, **kwargs)
+
+
+@contextlib.contextmanager
+def songwriter_on_card(handler):
+    """ACE-Step's LLMHandler._load_model_context, but the songwriter keeps ONE copy in RAM: on the way to the card its
+    tensors are copied (the RAM copy stays), on the way back they point at that same RAM copy again (nothing new is
+    made). On the card the floating-point tensors get the handler's dtype, as ACE-Step's model.to(device).to(dtype)."""
+    model = getattr(handler, "llm", None)
+    if not handler.offload_to_cpu or handler.llm_backend in ("vllm", "mlx") or model is None:
+        yield
+        return
+    try:
+        current = next(model.parameters()).device.type
+    except StopIteration:
+        current = None
+    if current == str(handler.device).split(":")[0]:  # an outer block already put it on the card
+        yield
+        return
+    tensors = list(model.named_parameters()) + list(model.named_buffers())
+    ram = getattr(model, "_music_lab_ram", None)
+    if ram is None or set(ram) != {n for n, _ in tensors}:
+        ram = {n: t.data for n, t in tensors}
+        model._music_lab_ram = ram
+    for n, t in tensors:
+        src = ram[n]
+        t.data = src.to(handler.device, dtype=handler.dtype if src.is_floating_point() else src.dtype)
+    try:
+        yield
+    finally:
+        for n, t in tensors:
+            t.data = ram[n]
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+
+try:
+    import acestep.llm_inference as _llm_inference
+    if _llm_inference.AutoModelForCausalLM is not _SongwriterInBf16:  # imported twice: wrap once
+        _ORIG_AUTO_LM = _llm_inference.AutoModelForCausalLM
+        _llm_inference.AutoModelForCausalLM = _SongwriterInBf16
+    LLMHandler._load_model_context = songwriter_on_card
+except (ImportError, AttributeError):  # another ACE-Step version: it keeps its own way
+    pass
 TEXT_TOKEN_LIMIT = 256  # conditioning_text.py truncates the DiT text prompt here (instruction + caption + metas)
 TURBO_STEPS = 8
 TURBO_SHIFT = 3.0  # not auto-corrected for turbo; the docs say set it yourself

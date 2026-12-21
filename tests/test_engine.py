@@ -250,6 +250,76 @@ class MorphOpDeKaartTest(unittest.TestCase):
         self.assertTrue(getattr(fe.dispatch_flow_edit_overlay, "_ace_studio", False))
 
 
+class SongwriterGeheugenTest(unittest.TestCase):
+    """21 dec, gemeten: de 4B-songwriter laadde in float32 en maakte bij elke terugkeer van de kaart nieuwe RAM-tensors
+    (de oude bleven bij het proces): 27,8 GB privé, nog 1,4 GB vrij op de pc. Nu: meteen bfloat16, en één vaste
+    RAM-kopie. Getoetst met een minimodel (4x4) op de kaart; zonder kaart overgeslagen (het "meta"-apparaat kan hier
+    niet de kaart spelen: torch weigert daar .data =)."""
+
+    def setUp(self):
+        import torch
+        if not torch.cuda.is_available():
+            self.skipTest("geen grafische kaart")
+
+    def handler(self, offload=True):
+        import torch
+
+        class Klein(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.lin = torch.nn.Linear(4, 4)
+                self.register_buffer("teller", torch.arange(3))           # geen kommagetal: blijft int
+                self.register_buffer("freq", torch.ones(2), persistent=False)
+
+        return SimpleNamespace(llm=Klein(), offload_to_cpu=offload, llm_backend="pt", device="cuda",
+                               dtype=torch.float16)
+
+    def adressen(self, m):
+        return [t.data_ptr() for t in list(m.parameters()) + list(m.buffers())]
+
+    def test_naar_de_kaart_en_terug_naar_dezelfde_ram_kopie(self):
+        import torch
+        h = self.handler()
+        voor = self.adressen(h.llm)
+        for _ in range(2):  # twee nummers met songwriter
+            with engine_mod.songwriter_on_card(h):
+                self.assertEqual(h.llm.lin.weight.device.type, "cuda")
+                self.assertEqual(h.llm.lin.weight.dtype, torch.float16)   # zoals ACE-Step's .to(dtype)
+                self.assertEqual(h.llm.freq.dtype, torch.float16)
+                self.assertEqual(h.llm.teller.dtype, torch.int64)
+            self.assertEqual(self.adressen(h.llm), voor)                 # niets nieuws gemaakt in het RAM
+            self.assertEqual(h.llm.lin.weight.device.type, "cpu")
+
+    def test_al_op_de_kaart_of_geen_offload_verandert_niets(self):
+        h = self.handler(offload=False)
+        voor = self.adressen(h.llm)
+        with engine_mod.songwriter_on_card(h):
+            self.assertEqual(h.llm.lin.weight.device.type, "cpu")
+        self.assertEqual(self.adressen(h.llm), voor)
+        h = self.handler()
+        with engine_mod.songwriter_on_card(h):
+            with engine_mod.songwriter_on_card(h):                      # binnenste blok: staat er al
+                self.assertEqual(h.llm.lin.weight.device.type, "cuda")
+            self.assertEqual(h.llm.lin.weight.device.type, "cuda")
+        self.assertEqual(h.llm.lin.weight.device.type, "cpu")
+
+    def test_songwriter_laadt_meteen_in_bfloat16(self):
+        import torch
+        from unittest import mock
+        gezien = []
+        nep = SimpleNamespace(from_pretrained=lambda *a, **k: gezien.append(k) or "model")
+        with mock.patch.object(engine_mod, "_ORIG_AUTO_LM", nep), mock.patch("torch.cuda.is_available", return_value=True):
+            self.assertEqual(engine_mod._SongwriterInBf16.from_pretrained("pad", trust_remote_code=True), "model")
+            engine_mod._SongwriterInBf16.from_pretrained("pad", torch_dtype=torch.float32)  # wie zelf kiest, houdt dat
+        self.assertEqual(gezien[0]["torch_dtype"], torch.bfloat16)
+        self.assertEqual(gezien[1]["torch_dtype"], torch.float32)
+
+    def test_ace_step_gebruikt_de_herstelde_versies(self):
+        import acestep.llm_inference as li
+        self.assertIs(li.AutoModelForCausalLM, engine_mod._SongwriterInBf16)
+        self.assertIs(li.LLMHandler._load_model_context, engine_mod.songwriter_on_card)
+
+
 class SamplingTest(unittest.TestCase):
     """7 dec: SFT/base stonden op shift 3,0 (een turbo-waarde); ACE's docs geven 1,0. Op 1,0 klonk een "degelijke
     4/4 kick, wat percussie" waar 3,0 "niets van synths" gaf."""

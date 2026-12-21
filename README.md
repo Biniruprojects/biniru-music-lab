@@ -45,6 +45,8 @@ It only goes on the internet when you click for it:
 - Windows 11, 64-bit.
 - An AMD Radeon graphics card of the RX 7000 or RX 9000 series. We test on 16 GB of video memory. The XL models
   need about 15 GB; Standard needs less. The page shows what fits your card.
+- Memory (RAM): 16 GB works; the studio then uses the smaller songwriter (1.7B). With 24 GB or more it uses the 4B.
+  Measured while making songs: about 13 GB in use with the 1.7B, about 20 GB with the 4B.
 - Disk space: about 30 GB for the music engine (12 GB) and the starter pack (10.1 GB); one XL model is about
   20 GB more.
 - Optional: **YuE2 + SheetSage2**, for Cover and for YuE2 songs (see below).
