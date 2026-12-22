@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "name": "Kinetic Type",
+  "author": "Biniru Projects",
+  "license": "MIT",
+  "version": "1.0",
+  "note": "The letters are the design: rows as wide as the picture, words that slam in and stretch on long notes.",
+  "palette_change": "cut",
+  "palettes": {
+    "verse": ["#121212", "#1e1e1e", "#f2e9d8", "#ff4a1c"],
+    "chorus": ["#ffd400", "#f0c400", "#121212", "#1c3fff"]
+  },
+  "palette_by_style": [
+    { "match": ["synthwave", "retrowave", "outrun", "vaporwave"],
+      "verse": ["#14002b", "#24004a", "#f6f0ff", "#ff3cac"], "chorus": ["#22d3ee", "#18b8d0", "#14002b", "#ff3cac"] },
+    { "match": ["lo-fi", "lofi", "chill", "acoustic", "folk"],
+      "verse": ["#efe6d6", "#e4d8c3", "#2b2622", "#c8553d"], "chorus": ["#2b2622", "#3a332d", "#efe6d6", "#e9b872"] },
+    { "match": ["goa", "psytrance", "psy", "techno", "trance"],
+      "verse": ["#0a0a0a", "#141414", "#e9fff6", "#39ff9f"], "chorus": ["#39ff9f", "#2ee08a", "#0a0a0a", "#7a2cff"] },
+    { "match": ["rock", "punk", "metal", "grunge"],
+      "verse": ["#0d0d0d", "#1a1a1a", "#ffffff", "#e10600"], "chorus": ["#e10600", "#c40500", "#0d0d0d", "#ffffff"] }
+  ],
+  "layers": [
+    { "type": "background", "shader": "flat.glsl" },
+    { "type": "typography", "style": "justified-stack", "font": "anton", "upper": true, "enter": "cut",
+      "chorus_scale": 1.15, "stretch": 0.8,
+      "upcoming": { "color": 2, "alpha": 0.35 },
+      "sung": { "color": 2, "alpha": 1.0 },
+      "active": { "color": 3, "alpha": 1.0, "glow": 0, "scale": 1.1, "hold": 1.15 } },
+    { "type": "camera", "punch": 0.6, "tilt3d": 0.6 },
+    { "type": "post", "shader": "grain.glsl", "amount": 1.0 }
+  ]
+}

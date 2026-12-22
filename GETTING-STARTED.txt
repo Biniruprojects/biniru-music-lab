@@ -138,7 +138,7 @@ THE LIBRARY (on the right, or below in a narrow window)
 - New from this = more like this, remix it, or make a cover of it.
 - Download      = MP3, FLAC or WAV.
 - ...           = more: the recipe (every setting), Compare, playlist, project, name,
-                  trim / fade / loudness, Delete.
+                  trim / fade / loudness, lyric video, Delete.
 - Filters       = by model, rating, tag, length... Keep a set of filters: click  Save these filters... .
                   Use it again later at  Saved filter .
 
@@ -183,6 +183,31 @@ SOUNDS (LoRAs from other makers)
 5. Click  Download...  at a sound.
    You first see its size, its model, its trigger word and its licence.
 6. Done? Pick the sound under  Model , at  Sound .
+
+
+MAKE A LYRIC VIDEO (for YouTube, TikTok, Instagram)
+---------------------------------------------------
+1. In the Library, click  ...  at a song.
+2. Click  Make a lyric video...
+   A new tab opens at the top, with the name of the song. The tab  Library  takes you back.
+3. Does it say "First: when is every word sung?"? Click  Time the lyrics .
+   Wait. It says how far it is. The video appears by itself.
+   No lyrics yet? Click  Add the lyrics... , paste them (or click  Find on LRCLIB ), click  Time the lyrics .
+4. On the right, under  LOOK , click a picture. The big picture shows it.
+5. Under  FORMAT , click:
+   - 16:9  for YouTube
+   - 9:16  for TikTok, Shorts and Reels
+   - 1:1   for Instagram
+6. Click  Make the video  (at the bottom on the right).
+   Keep this page open until it says "Your video is ready".
+7. Click  Download MP4 .
+   The MP4 is in your Downloads folder. Upload that file.
+A word comes too early or too late?
+1. Click the word in the timing at the bottom.
+2. Drag it to the right place. Or press the arrow keys.
+3. Double-click it to hear it. It saves by itself.
+More looks: click  Add a look... (.zip)  for a look someone shared,
+or  Make a look with AI...  to let ChatGPT or Claude make one.
 
 
 YOUR GRAPHICS CARD
@@ -236,6 +261,10 @@ KEYS
 - /            = search the Library
 - Ctrl + Enter = make (Create, Remix or Cover). Also works while you type.
 - Esc          = close a panel on the right
+In a lyric video tab:
+- Space        = play / pause
+- T            = tap along (Space on every word)
+- Ctrl + Z     = undo
 
 
 SOMETHING IS WRONG? TELL US
@@ -282,3 +311,11 @@ CLICKED WRONG?
   Click  Read the song  and wait until "Read:" appears.
 - After a cover, Create or Remix takes a bit longer?
   That is right. It first loads its own models again (about half a minute).
+- Closed the lyric video tab?
+  Click  ...  at the song, then  Make a lyric video... . Nothing is lost.
+- Red text "The video could not be finished"?
+  Click  Make the video  again, and keep the page open. Fails again? Choose  1080p , or the look  Plain .
+- A look was switched off?
+  Pick another look. Want to try it again? Click its picture, then  Try again .
+- "This look cannot be added"?
+  Nothing was added. Ask whoever sent the zip for a new one.

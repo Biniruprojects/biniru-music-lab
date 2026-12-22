@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "name": "Tunnel Flight",
+  "author": "Biniru Projects",
+  "license": "MIT",
+  "version": "1.0",
+  "note": "Flying through a tunnel of light: the words come at you, the speed follows the music, a drop goes to light speed.",
+  "palettes": {
+    "verse": ["#02030a", "#0a1a3a", "#e8f6ff", "#28c8ff"],
+    "chorus": ["#0a0210", "#3a0a3a", "#fff0fa", "#ff3cac"]
+  },
+  "palette_by_style": [
+    { "match": ["goa", "psytrance", "psy", "trance", "techno"],
+      "verse": ["#020a04", "#0a3020", "#eaffef", "#39ff9f"], "chorus": ["#08020f", "#2a0a52", "#f4eaff", "#b28bff"] },
+    { "match": ["synthwave", "retrowave", "outrun"],
+      "verse": ["#0a0016", "#2a0a4a", "#f6f0ff", "#ff2bd6"], "chorus": ["#0f0010", "#4a0a2a", "#fff6e0", "#ffb000"] }
+  ],
+  "layers": [
+    { "type": "background", "shader": "tunnel.glsl" },
+    { "type": "typography", "style": "flyby", "font": "montserrat", "upper": true, "size": 1.05,
+      "upcoming": { "color": 2, "alpha": 0.45 },
+      "sung": { "color": 2, "alpha": 1.0, "glow": 0.3 },
+      "active": { "color": 3, "alpha": 1.0, "glow": 0.7, "scale": 1.1 } },
+    { "type": "camera", "punch": 0.4, "breath": 0.3, "sway": 0.6 },
+    { "type": "post", "shader": "lightspeed.glsl", "amount": 1.0 }
+  ]
+}

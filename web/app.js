@@ -37,7 +37,9 @@ async function api(path, opts = {}) {
   if (!res.ok) {
     const d = data && data.detail;
     const msg = typeof d === "string" ? d : Array.isArray(d) ? d.map((x) => x.msg).join("; ") : `Error ${res.status}`;
-    throw new Error(msg);
+    const err = new Error(msg);
+    err.status = res.status;  // L2: 409 = "you changed this timing by hand, replace it?"
+    throw err;
   }
   return data;
 }
@@ -124,22 +126,26 @@ function updateBatchTotal(form) {
 // showError() ("127.0.0.1:7870 says…"). One at a time: a second one waits until the first is closed.
 const askDialog = $("#ask-dialog");
 let askChain = Promise.resolve();
-function openAsk({ title = "", text = "", fields = [], ok = "OK", cancel = "Cancel", danger = false, copy = null, error = false }) {
+// A field with multiline: true is a text box (L1: lyrics to paste). extra: one more button, { label, run(fields, say) },
+// that can fill the fields (fields = name -> the input) and say something in the window (L1: Find on LRCLIB).
+function openAsk({ title = "", text = "", fields = [], ok = "OK", cancel = "Cancel", danger = false, copy = null, error = false,
+  extra = null }) {
   const run = () => new Promise((resolve) => {
     $("#ask-title").textContent = title;
     $("#ask-title").hidden = !title;
-    $("#ask-text").textContent = text;
-    $("#ask-text").hidden = !text;
+    const say = (msg) => { $("#ask-text").textContent = msg || ""; $("#ask-text").hidden = !msg; };
+    say(text);
     askDialog.classList.toggle("error", error);
     const box = $("#ask-fields");
     box.innerHTML = "";
     const inputs = fields.map((f) => {
       const lab = document.createElement("label");
       lab.className = "field";
-      lab.innerHTML = `<span class="label"></span><input type="text" autocomplete="off" spellcheck="false">`;
+      lab.innerHTML = f.multiline ? `<span class="label"></span><textarea rows="${f.rows || 10}" spellcheck="false"></textarea>`
+        : `<span class="label"></span><input type="text" autocomplete="off" spellcheck="false">`;
       $(".label", lab).textContent = f.label || "";
       $(".label", lab).hidden = !f.label;
-      const inp = $("input", lab);
+      const inp = $(f.multiline ? "textarea" : "input", lab);
       inp.value = f.value || "";
       if (f.placeholder) inp.placeholder = f.placeholder;
       box.appendChild(lab);
@@ -163,6 +169,23 @@ function openAsk({ title = "", text = "", fields = [], ok = "OK", cancel = "Canc
     const check = () => { okBtn.disabled = needed.some((x) => !x.inp.value.trim()); };
     inputs.forEach((x) => x.inp.addEventListener("input", check));
     check();
+    const old = $("#ask-extra");
+    if (old) old.remove();
+    // extra.primary: the extra button is the main action (review 22 Dec: in "Make a look with AI" Copy is, not Close)
+    okBtn.classList.toggle("ask-ok", !(extra && extra.primary));
+    if (extra) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = extra.primary ? "chip ask-ok" : "chip";
+      b.id = "ask-extra";
+      b.textContent = extra.label;
+      noBtn.before(b);
+      b.onclick = async () => {
+        b.disabled = true;
+        try { await extra.run(Object.fromEntries(inputs.map((x) => [x.f.name, x.inp])), say); }
+        finally { b.disabled = false; check(); }
+      };
+    }
     const answer = () => (fields.length ? Object.fromEntries(inputs.map((x) => [x.f.name, x.inp.value.trim()])) : true);
     const nothing = fields.length ? null : cancel === null;  // closing a message = read; closing a question = no
     let done = false;
@@ -176,9 +199,10 @@ function openAsk({ title = "", text = "", fields = [], ok = "OK", cancel = "Canc
     noBtn.onclick = () => finish(nothing);
     askDialog.oncancel = (e) => { e.preventDefault(); finish(nothing); };  // Esc
     askDialog.showModal();
-    const first = inputs.length ? inputs[0].inp : area || okBtn;
+    const first = inputs.length ? inputs[0].inp : (extra && extra.primary && $("#ask-extra")) || area || okBtn;
     first.focus();
     if (first.select) first.select();
+    if (area) area.scrollTop = 0;  // selected, but shown from its start (it opened scrolled to the end)
   });
   const p = askChain.then(run);
   askChain = p.catch(() => {});
@@ -190,7 +214,9 @@ async function askText(title, value = "", { label = "", ok = "OK", allowEmpty = 
   return r ? r.v : null;
 }
 // A yes/no question: true or false
-const askConfirm = (title, text = "", { ok = "OK", danger = false } = {}) => openAsk({ title, text, ok, danger });
+// cancelLabel: when "Cancel" could be read as "cancel the thing" (review 22 Dec: "Stop the render?" [Cancel])
+const askConfirm = (title, text = "", { ok = "OK", danger = false, cancelLabel = "Cancel" } = {}) =>
+  openAsk({ title, text, ok, danger, cancel: cancelLabel });
 const showError = (msg) => openAsk({ title: "Something went wrong", text: String(msg || "An unknown error."), cancel: null,
   error: true });
 const showNote = (msg, title = "") => openAsk({ title, text: String(msg), cancel: null });
@@ -1168,13 +1194,23 @@ async function pollQueue() {
 }
 async function jobAction(id, act) {
   let ok = true;
-  try { await api(`/api/jobs/${id}/${act}`, { json: {} }); } catch (e) { ok = false; showError(e.message); }
+  try {
+    await api(`/api/jobs/${id}/${act}`, { json: {} });
+  } catch (e) {
+    // Retry of a timing job after the timing was changed by hand: the same question as "Time the lyrics" (review 22 Dec)
+    if (act === "retry" && e.status === 409) {
+      if (await askConfirm("Time the lyrics again?", `${e.message} What the model finds now takes their place.`,
+        { ok: "Time again", danger: true })) {
+        try { await api(`/api/jobs/${id}/retry?replace_edited=true`, { json: {} }); } catch (e2) { ok = false; showError(e2.message); }
+      } else ok = false;
+    } else { ok = false; showError(e.message); }
+  }
   pollQueue();
   const q = await api("/api/queue").catch(() => null);
   if (q) { state.queue = q; renderJobs(); }
   return ok;
 }
-const KIND = { remix: "Remix", create: "Create", read: "Reading the song", cover: "Cover" };
+const KIND = { remix: "Remix", create: "Create", read: "Reading the song", cover: "Cover", timing: "Timing the lyrics" };
 const jobName = (j) => `${KIND[j.kind] || "Job"}${j.title ? `: ${j.title}` : ""}`;
 // 18 Dec (benchmark with 2 runs, 6 jobs pushed the library down): "mss moet enkel de actieve zichtbaar zijn, en
 // uitklapbaar om de wachtrij te zien". The running job in full; the waiting ones behind one line that opens (and is
@@ -1191,6 +1227,7 @@ function renderJobs() {
   if (shape === jobsShape) {  // only the numbers of the running job moved
     q.filter((j) => j.state === "running").forEach((j) => { const el = $(`.jobcard[data-id="${j.id}"]`, box); if (el) fillRunning(el, j); });
     paintPill();
+    if (window.lyricVideoJobsChanged) window.lyricVideoJobsChanged();  // a song's timing, in its lyric video tab
     return;
   }
   jobsShape = shape;
@@ -1232,6 +1269,7 @@ function renderJobs() {
   }
   for (const j of q.filter((x) => x.state !== "running" && x.state !== "queued")) box.appendChild(jobCard(j));
   paintPill();
+  if (window.lyricVideoJobsChanged) window.lyricVideoJobsChanged();
 }
 // The numbers of a running job, in its own card (no new buttons)
 function fillRunning(el, j) {
@@ -1289,6 +1327,7 @@ async function loadLibrary() {
   fillFilterOptions();
   if (state.compare.length) renderCompareBar();  // a deleted song drops out of Compare
   renderLibrary();
+  if (window.lyricVideoLibraryChanged) window.lyricVideoLibraryChanged();  // L3: tab titles, timing done, songs gone
 }
 
 // Filters (M4a). Kept between visits; "Save as collection" stores them under a name on the server.
@@ -1559,9 +1598,19 @@ function renameInline(m, span) {
 function action(act, m, card, btn) {
   if (act === "download") {
     const get = (fmt) => () => download(`/api/library/${m.id}/download?fmt=${fmt}`);
+    const words = (fmt) => () => download(`/api/library/${m.id}/lyrics?fmt=${fmt}`);
     return openMenu(btn, [{ label: "MP3 (smaller, plays everywhere)", run: get("mp3") },
       { label: "FLAC (lossless, as it was made)", run: get("flac") },
-      { label: "WAV (uncompressed, for editing programs)", run: get("wav") }]);
+      { label: "WAV (uncompressed, for editing programs)", run: get("wav") },
+      ...(m.lyric_timing ? [{ sep: true },  // LRC module L1: only when the words are timed
+        { label: "Lyrics, timed per line (LRC, for music players)", run: words("lrc") },
+        { label: "Lyrics, timed per word (LRC, for karaoke)", run: words("elrc") },
+        { label: "Subtitles (SRT, for video editors)", run: words("srt") }] : []),
+      ...((m.videos || []).length ? [{ sep: true }, ...m.videos.map((v) => ({  // L3: the lyric videos made of it
+        label: `Lyric video ${v.format} ${v.resolution === "4k" ? "4K" : v.resolution} (MP4)`,
+        run: () => download(`/api/library/${m.id}/video/${v.file}?dl=1`) }))] : []),
+      // review 22 Dec: someone looking for "a video file" looks here, not in ⋯
+      ...(m.instrumental ? [] : [{ sep: true }, { label: "Make a lyric video (MP4)…", run: () => openLyricVideo(m) }])]);
   }
   if (act === "recipe") { const p = $(".recipe-panel", card); p.hidden = !p.hidden; return; }
   if (act === "new") {
@@ -1590,6 +1639,11 @@ function action(act, m, card, btn) {
       { sep: true },
       { label: "Name, genre and tags", run: () => editInfo(m, card) },
       { label: "Trim, fade and loudness… (makes a copy)", run: () => openTools(m, card) },
+      m.instrumental ? null : { sep: true },  // review 22 Dec: the lyric items as their own group
+      m.instrumental ? null : { label: "Make a lyric video…", run: () => openLyricVideo(m) },  // L3: its own tab
+      m.lyric_timing ? { label: "Edit the lyric timing…", run: () => openLyricEditor(m) } : null,  // L2
+      m.instrumental ? null : { label: m.lyric_timing ? "Time the lyrics again"
+        : (m.lyrics || "").trim() ? "Time the lyrics" : "Time the lyrics…", run: () => timeLyrics(m) },
       { sep: true },
       { label: "Delete…", danger: true, run: () => deleteEntry(m) },
     ].filter(Boolean));
@@ -1605,6 +1659,48 @@ function action(act, m, card, btn) {
       { label: "Move to project…", run: () => askProject(m, btn) }]);
   }
   if (act === "delete") return deleteEntry(m);
+}
+// ------------------------------------------------------------------ LRC module L1: when every word is sung
+// New ACE-Step songs get it while they are made. This times a song that is already here (an import, a YuE2 song, a
+// song from before): a job in the line, then Download offers .lrc and .srt. The lyric video (L3) starts from it.
+async function timeLyrics(m) {
+  let lyrics = null;
+  if (!(m.lyrics || "").trim()) {
+    const r = await openAsk({
+      title: `Time the lyrics of “${m.title || "this song"}”`,
+      text: "This song has no lyrics yet. Paste them below, one sung line per line ([Verse] and [Chorus] lines are fine), or find them on LRCLIB.",
+      fields: [{ name: "lyrics", multiline: true, rows: 12, required: true, placeholder: "[Verse]\nThe first line you hear…" }],
+      ok: "Time the lyrics",
+      extra: {
+        label: "Find on LRCLIB",
+        run: async (f, say) => {
+          say("Looking on lrclib.net…");
+          try {
+            const found = await api("/api/lyrics/find", { json: { entry_id: m.id } });
+            if (!found.found) { say(`No lyrics found for “${found.asked || m.title}”. Paste them yourself.`); return; }
+            f.lyrics.value = found.lyrics;
+            say(`Found: ${[found.artist, found.title].filter(Boolean).join(" – ")}. Check them, then press Time the lyrics.`);
+          } catch (e) { say(e.message); }
+        },
+      },
+    });
+    if (!r) return;
+    lyrics = r.lyrics;
+  }
+  const body = lyrics == null ? {} : { lyrics };
+  try {
+    await api(`/api/library/${m.id}/timing`, { json: body });
+    pollQueue();
+  } catch (e) {
+    if (e.status !== 409) { showError(e.message); return; }
+    // L2: the timing was changed by hand in the editor
+    if (!(await askConfirm("Time the lyrics again?", `${e.message} What the model finds now takes their place.`,
+      { ok: "Time again", danger: true }))) return;
+    try {
+      await api(`/api/library/${m.id}/timing`, { json: { ...body, replace_edited: true } });
+      pollQueue();
+    } catch (e2) { showError(e2.message); }
+  }
 }
 function editInfo(m, card) {
   const f = $(".editrow", card);
@@ -4195,6 +4291,7 @@ function lineDone() {
 // Keys. Not while typing in a field (except Ctrl+Enter, which is meant for just that), not while Compare is open
 // (it has its own keys), and not on a focused button (Space then presses the button, as it should).
 document.addEventListener("keydown", (e) => {
+  if (window.lyricVideoActive && window.lyricVideoActive()) return;  // L3: a lyric video tab is in front, the studio is not
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
     const form = FORM_OF_MODE[activeMode];
     if (form) { e.preventDefault(); form.requestSubmit(); }
@@ -4628,7 +4725,7 @@ function paintPill() {
   if (s.loading_error) set("Models failed to load", "bad", s.loading_error);
   else if (run) {
     const pct = Math.round((run.progress || 0) * 100);
-    set(`${run.kind === "read" ? "Reading the song" : "Making"}… ${pct} %${waiting ? ` · ${waiting} waiting` : ""}`, "busy");
+    set(`${run.kind === "read" ? "Reading the song" : run.kind === "timing" ? "Timing the lyrics" : "Making"}… ${pct} %${waiting ? ` · ${waiting} waiting` : ""}`, "busy");
   } else if (downloading()) {
     const d = downloading();
     set(`Downloading ${d.label}… ${Math.round((d.download.progress || 0) * 100)} %`, "busy", "Models & settings › Models shows the details.");
@@ -4675,7 +4772,11 @@ async function refreshStatus() {
   }
 }
 refreshStatus();
-loadLibrary().then(() => { syncFilterUI(); renderLibrary(); });
+loadLibrary().then(() => {
+  syncFilterUI();
+  renderLibrary();
+  if (window.lyricVideoRestore) window.lyricVideoRestore();  // L3: the lyric videos that were open before the restart
+});
 loadCollections();
 loadPlaylists();
 updateBatchTotals();

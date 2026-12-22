@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "name": "Test Pulse",
+  "author": "Biniru Projects (tests)",
+  "license": "CC0",
+  "version": "0.1",
+  "note": "A test look: every layer type, a camera on the kick, two post layers.",
+  "palettes": {
+    "verse": ["#000000", "#103020", "#ffffff", "#39ff9f"],
+    "chorus": ["#000000", "#301030", "#ffffff", "#ff3cac"]
+  },
+  "palette_by_style": [
+    { "match": ["indie"], "verse": ["#001020", "#003060", "#f0f8ff", "#ffd400"], "chorus": ["#200010", "#600030", "#fff0f8", "#00e5ff"] }
+  ],
+  "layers": [
+    { "type": "background", "shader": "rings.glsl" },
+    { "type": "typography", "style": "lines", "font": "anton", "upper": true, "size": 1.2, "position": "low", "enter": "slam",
+      "shadow": 0.8, "upcoming": { "color": 2, "alpha": 0.25 }, "active": { "color": 3, "scale": 1.2, "glow": 0.8 } },
+    { "type": "camera", "punch": 1, "breath": 0.6, "sway": 0.5, "tilt": -2 },
+    { "type": "post", "shader": "aberration.glsl", "amount": 1 },
+    { "type": "post", "shader": "grain.glsl", "amount": 0.6 }
+  ]
+}

@@ -78,6 +78,8 @@ class OpruimenTest(Basis):
             poort = vrij.getsockname()[1]
         with mock.patch.object(server, "PORT", poort), \
                 mock.patch.object(server.storage, "clean_leftovers", return_value={"folders": 0, "bytes": 0}), \
+                mock.patch.object(server.storage, "clean_uploads") as uploads, \
+                mock.patch.object(server.looks_mod, "clean_imports") as imports, \
                 mock.patch.object(server, "_load_models"), \
                 mock.patch.object(server.runner, "restore") as terugzetten, \
                 mock.patch.object(server.uvicorn, "Server"), \
@@ -85,6 +87,21 @@ class OpruimenTest(Basis):
             server.main()
         terugzetten.assert_called_once_with()
         uit.assert_called_once()
+        uploads.assert_called_once_with(server.library.root)  # SEC L9: resten van een import die stopte
+        imports.assert_called_once_with(server.library.root)
+
+    def test_uploads_die_nooit_klaar_waren(self):
+        # SEC L9: _upload_* van een verzoek dat halverwege stopte, bleef staan
+        for name in ("_upload_ab12.zip", "_upload_cd34.part", "notities.txt"):
+            with open(os.path.join(self.lib.root, name), "wb") as f:
+                f.write(b"x")
+        os.makedirs(os.path.join(self.lib.root, "_upload_map"))  # alleen bestanden
+        s = self.song()
+        self.assertEqual(storage.clean_uploads(self.lib.root), 2)
+        left = set(os.listdir(self.lib.root))
+        self.assertFalse({"_upload_ab12.zip", "_upload_cd34.part"} & left)
+        self.assertTrue({"notities.txt", "_upload_map", s["id"]} <= left)
+        self.assertEqual(storage.clean_uploads(os.path.join(self.tmp, "nergens")), 0)
 
 
 class PrullenbakTest(Basis):

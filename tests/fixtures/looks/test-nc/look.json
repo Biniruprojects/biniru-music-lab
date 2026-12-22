@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "name": "Test NonCommercial",
+  "author": "Someone",
+  "license": "CC-BY-NC-SA-4.0",
+  "version": "0.1",
+  "palettes": { "verse": ["#000000", "#202020", "#ffffff", "#ff0000"] },
+  "layers": [
+    { "type": "background", "shader": "background.glsl" },
+    { "type": "typography" }
+  ]
+}

@@ -1,8 +1,25 @@
 # Third-party notices
 
-Biniru Music Lab itself is MIT licensed (see [LICENSE](LICENSE)). It **bundles no third-party code, models or
-assets**: everything below is installed or downloaded by you, from its makers, and stays under its own licence.
-This list says what the studio uses and where the licence is. It is not legal advice.
+Biniru Music Lab itself is MIT licensed (see [LICENSE](LICENSE)). It **bundles no third-party code or models**; the
+only third-party files it carries are four fonts for the lyric video (below, each under the SIL Open Font License).
+Everything else is installed or downloaded by you, from its makers, and stays under its own licence. This list says
+what the studio uses and where the licence is. It is not legal advice.
+
+## Fonts (bundled in `web/fonts`, for the lyric video)
+
+Unchanged copies from the [Google Fonts repository](https://github.com/google/fonts). Each comes with its licence
+text next to it (`web/fonts/OFL-*.txt`). The OFL lets you use them freely, also in the videos you make and sell; it
+does not let anyone sell the fonts themselves.
+
+| Font | Made by | Licence |
+|---|---|---|
+| Anton (`Anton-Regular.ttf`) | The Anton Project Authors | SIL Open Font License 1.1 |
+| Montserrat (`Montserrat.ttf`, variable) | The Montserrat Project Authors | SIL Open Font License 1.1 |
+| Nunito (`Nunito.ttf`, variable) | The Nunito Project Authors | SIL Open Font License 1.1 |
+| Playfair Display (`PlayfairDisplay.ttf`, variable) | The Playfair Display Project Authors (Reserved Font Name "Playfair Display") | SIL Open Font License 1.1 |
+
+Letters these fonts do not have (Chinese, Japanese, Korean, …) are drawn with the fonts of your own Windows; those are
+used on your PC only and are not part of the studio.
 
 Checked on 18 December 2026 against the installed versions and the licence files in their repositories.
 
@@ -33,7 +50,7 @@ you may do with music made with them.
 | [ACE-Step 1.5](https://github.com/ACE-Step/ACE-Step-1.5) (code) | MIT | imported from your ACE-Step folder, never changed |
 | [YuE](https://github.com/multimodal-art-projection/YuE) (code, optional) | Apache-2.0 | run as a separate program in its own environment, including its `abc_tools.py` |
 | SheetSage2 (code, optional) | see its repository | run as a separate program in its own environment |
-| [FFmpeg](https://ffmpeg.org) | LGPL or GPL, depending on the build you install | run as a separate program (MP3, m4a); not bundled |
+| [FFmpeg](https://ffmpeg.org) | LGPL or GPL, depending on the build you install | run as a separate program (MP3, m4a, the sound under a lyric video); not bundled |
 
 ## What the installer downloads (choice 1 in Start-BiniruMusicLab.bat)
 

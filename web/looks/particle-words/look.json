@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "name": "Particle Words",
+  "author": "Biniru Projects",
+  "license": "MIT",
+  "version": "1.0",
+  "note": "Every line forms out of 60,000 particles and bursts away; a ring of sparks follows the voice.",
+  "bitrate": "high",
+  "palettes": {
+    "verse": ["#050a1a", "#0d1f40", "#80d1ff", "#ffffff"],
+    "chorus": ["#0f0517", "#400d38", "#ff6ec7", "#ffe066"]
+  },
+  "palette_by_style": [
+    { "match": ["goa", "psytrance", "psy", "psybient", "trance"],
+      "verse": ["#03120c", "#0b3a2a", "#62ffb5", "#f4fff9"], "chorus": ["#0b0620", "#2c1663", "#b48bff", "#a6ff4d"] },
+    { "match": ["synthwave", "retrowave", "outrun", "vaporwave"],
+      "verse": ["#0d0221", "#2a0b4a", "#ff6ad5", "#ffffff"], "chorus": ["#0a0a2a", "#14306b", "#22d3ee", "#ffe066"] },
+    { "match": ["lo-fi", "lofi", "chill", "acoustic", "folk", "ambient"],
+      "verse": ["#16110d", "#3a2a1c", "#f3c98b", "#fff6e6"], "chorus": ["#1a0f12", "#47222a", "#f2a490", "#fff0dc"] }
+  ],
+  "layers": [
+    { "type": "background", "shader": "nebula.glsl" },
+    { "type": "particles", "count": 60000, "trail": 0.6, "size": 1.0, "dust": 0.5, "flow": 1.0, "burst": 1.0, "ring": true },
+    { "type": "typography", "style": "particle-form", "font": "montserrat", "upper": true,
+      "upcoming": { "color": 2, "alpha": 0.5 },
+      "sung": { "color": 2, "alpha": 0.8 },
+      "active": { "color": 3, "alpha": 1.0 } },
+    { "type": "camera", "breath": 0.3 }
+  ]
+}

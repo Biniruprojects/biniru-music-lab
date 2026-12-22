@@ -32,7 +32,7 @@ TERMS = ("acestep", "ace-step", "ace_step")
 POOL_SECONDS = 1800
 MAX_RESULTS = 100
 SMALL_MAX = 2_000_000          # files read before a download (adapter_config.json, README.md, metadata): small only
-REPO_RE = re.compile(r"^[A-Za-z0-9][\w.-]{0,95}/[\w.-]{1,95}$")
+REPO_RE = re.compile(r"^[A-Za-z0-9][\w.-]{0,95}/[\w.-]{1,95}\Z")  # \Z: "$" also lets a final line break through
 FREE_FLOOR = 2e9
 DOWNLOADS = ".downloads"       # inside the Own sounds folder; loras.find skips folders that start with a dot
 # Words of a repo name that say nothing about the sound itself ("acestep-1.5-xl-sft-lora-90s-trance" -> "90s trance")

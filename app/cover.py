@@ -298,7 +298,7 @@ def read_song(audio_path: str, scores_root: str, source_name: str, duration: flo
 
 
 def score_path(scores_root: str, score_id: str, keep_chords: bool) -> str:
-    if not re.match(r"^[0-9a-f]{16}$", score_id or ""):
+    if not re.fullmatch(r"[0-9a-f]{16}", score_id or ""):
         raise KeyError(score_id)
     p = os.path.join(scores_root, score_id, "score_full.abc" if keep_chords else "score_melody.abc")
     if not os.path.isfile(p):

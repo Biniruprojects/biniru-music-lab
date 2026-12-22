@@ -23,6 +23,8 @@
     <div id="model-status" class="pill">Loading models…</div>
   </div>
 </header>
+<!-- LRC module L3: tabs like a browser, shown once a lyric video is open: Library · Lyric video — Song A · … -->
+<nav class="lv-tabs" id="lv-tabs" aria-label="Open lyric videos" hidden></nav>
 <!-- M11: the studio's Python files changed while it ran (an update): the new version needs a restart -->
 <div class="update-bar" id="update-bar" hidden>
   <span>Biniru Music Lab was updated. Restart it to use the new version.</span>
@@ -620,6 +622,8 @@
     </div>
   </section>
 </main>
+<!-- LRC module L3: the lyric video project of the chosen tab, over the whole studio (built by web/lyric-video.js) -->
+<section class="lv-view" id="lv-view" aria-label="Lyric video" hidden></section>
 
 <!-- UX-review 18 Dec: playing only changed the song's own card; once that was scrolled away nothing showed what played
      or how to stop it. A bar at the bottom, there as soon as something plays. -->
@@ -707,5 +711,7 @@
   </article>
 </template>
 <script src="/web/app.js"></script>
+<script src="/web/lyric-editor.js"></script>
+<script src="/web/lyric-video.js"></script>
 </body>
 </html>

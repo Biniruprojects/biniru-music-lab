@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "name": "Plain",
+  "author": "Biniru Projects",
+  "license": "MIT",
+  "version": "1.0",
+  "note": "Clean lines on a calm background; the sung word lights up.",
+  "palettes": {
+    "verse": ["#0b1020", "#1f2b4d", "#f5f1e8", "#f0a63a"],
+    "chorus": ["#170a1d", "#47184d", "#fff3f7", "#ff5c8a"]
+  },
+  "palette_by_style": [
+    { "match": ["synthwave", "retrowave", "outrun", "vaporwave"],
+      "verse": ["#0d0221", "#2a0b4a", "#f6f0ff", "#ff3cac"], "chorus": ["#120024", "#3d0a66", "#ffffff", "#22d3ee"] },
+    { "match": ["lo-fi", "lofi", "chill", "acoustic", "folk"],
+      "verse": ["#1d1a17", "#3a332b", "#f3ead8", "#e9b872"], "chorus": ["#22191a", "#4a3434", "#fbefe6", "#f2a490"] },
+    { "match": ["goa", "psytrance", "psy", "psybient", "trance", "techno"],
+      "verse": ["#05140f", "#0b3a30", "#e9fff6", "#39ff9f"], "chorus": ["#0b0920", "#1f1a5a", "#f1efff", "#b28bff"] }
+  ],
+  "layers": [
+    { "type": "background", "shader": "background.glsl" },
+    { "type": "typography", "style": "lines", "font": "montserrat", "position": "center", "enter": "rise",
+      "upcoming": { "color": 2, "alpha": 0.4 },
+      "sung": { "color": 2, "alpha": 1.0 },
+      "active": { "color": 3, "alpha": 1.0, "glow": 0.45, "scale": 1.09 } }
+  ]
+}

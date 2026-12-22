@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "name": "Liquid Dream",
+  "author": "Biniru Projects",
+  "license": "MIT",
+  "version": "1.0",
+  "note": "A slow psychedelic liquid; the words ripple under it and break through sharp when they are sung.",
+  "bitrate": "high",
+  "palettes": {
+    "verse": ["#12002a", "#00594f", "#f7fff4", "#ff6ec7"],
+    "chorus": ["#2a0018", "#4a1d7a", "#fff6d6", "#3dffb0"]
+  },
+  "palette_by_style": [
+    { "match": ["goa", "psytrance", "psy", "psybient", "trance"],
+      "verse": ["#0a0020", "#1d6b00", "#f4ffe8", "#ff3cf0"], "chorus": ["#200010", "#00507a", "#fffbe0", "#c6ff00"] },
+    { "match": ["ambient", "chill", "lo-fi", "lofi", "dream"],
+      "verse": ["#061226", "#1f4f6b", "#f2fbff", "#ffb3d9"], "chorus": ["#160c26", "#4a3a7a", "#fff8ef", "#9fe8ff"] }
+  ],
+  "layers": [
+    { "type": "background", "shader": "liquid.glsl" },
+    { "type": "typography", "style": "liquid-break", "font": "nunito", "size": 1.1, "warp": 0.8, "shadow": 0.5,
+      "enter": "fade",
+      "upcoming": { "color": 2, "alpha": 0.5 },
+      "sung": { "color": 2, "alpha": 0.9, "glow": 0.2 },
+      "active": { "color": 3, "alpha": 1.0, "glow": 0.6, "scale": 1.12 } },
+    { "type": "camera", "breath": 0.4, "sway": 0.5 },
+    { "type": "post", "shader": "bloom.glsl", "amount": 0.8 }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "name": "Neon Grid",
+  "author": "Biniru Projects",
+  "license": "MIT",
+  "version": "1.0",
+  "note": "A synthwave night: chrome letters, a sun with bands, a grid that runs at you and flares on the kick.",
+  "palettes": {
+    "verse": ["#07001a", "#3d0b63", "#3ce7ff", "#ff2bd6"],
+    "chorus": ["#12001f", "#6a0b4f", "#ffd84d", "#ff5a1f"]
+  },
+  "palette_by_style": [
+    { "match": ["goa", "psytrance", "psy", "trance", "techno"],
+      "verse": ["#020d0a", "#0b3d2e", "#9dff6a", "#b23cff"], "chorus": ["#0a0216", "#2d0b5c", "#e3ff4d", "#00f0c8"] },
+    { "match": ["lo-fi", "lofi", "chill", "ambient"],
+      "verse": ["#0d0a24", "#4a2a6b", "#ffd2a6", "#ff7a8a"], "chorus": ["#120a26", "#5e2a5a", "#fff0b8", "#ff9a5a"] }
+  ],
+  "layers": [
+    { "type": "background", "shader": "synthwave.glsl" },
+    { "type": "typography", "style": "lines", "font": "montserrat", "upper": true, "fill": "chrome", "size": 1.15,
+      "enter": "slam", "position": "low", "shadow": 0.7,
+      "upcoming": { "color": 2, "alpha": 0.6, "glow": 0.15 },
+      "sung": { "color": 2, "alpha": 1.0, "glow": 0.5 },
+      "active": { "color": 3, "alpha": 1.0, "glow": 0.9, "scale": 1.12 } },
+    { "type": "camera", "punch": 0.5, "breath": 0.3 },
+    { "type": "post", "shader": "glow.glsl", "amount": 1.0 }
+  ]
+}

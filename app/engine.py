@@ -7,20 +7,40 @@ from . import rocm_env  # noqa: F401  (must come before torch/acestep)
 import contextlib
 import gc
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+import numpy as np
+import soundfile as sf
 import torch
 from acestep.constants import DEFAULT_DIT_INSTRUCTION, SFT_GEN_PROMPT, VALID_LANGUAGES
 from acestep.handler import AceStepHandler
 from acestep.inference import GenerationConfig, GenerationParams, generate_music
 from acestep.llm_inference import LLMHandler
 
-from . import models
+from . import lyric_timing, models
 from .stop import Stopped
 
 ACE_ROOT = rocm_env.ACE_ROOT
+
+
+@contextlib.contextmanager
+def dit_stays_on_card(handler):
+    """For the time of this block the music model stays on the card once it is there (the "persistent" branch of
+    ACE-Step's _load_model_context, which never offloads); afterwards it leaves the card as before. Used by the morph
+    repair below, and by the lyric timing: two versions would otherwise move the 2B model to the card and back twice."""
+    if not (getattr(handler, "offload_to_cpu", False) and getattr(handler, "offload_dit_to_cpu", False)):
+        yield
+        return
+    handler.offload_dit_to_cpu = False
+    try:
+        yield
+    finally:
+        handler.offload_dit_to_cpu = True
+        handler._recursive_to_device(handler.model, "cpu")
+        handler._release_system_memory()
 
 
 def keep_dit_on_card_during(orig):
@@ -28,21 +48,13 @@ def keep_dit_on_card_during(orig):
     own _load_model_context("model") block (service_generate_flow_edit.py:169). With offload_dit_to_cpu the music model
     is back on the CPU by then: "mat2 is on cpu, different from other tensors on cuda:0". Every morph remix on Standard
     (offload_dit since 5 Dec) failed that way. The ACE-Step folder is never edited, so: during the morph the music model
-    stays on the card (the "persistent" branch of _load_model_context, which never offloads), afterwards it leaves
-    the card as before."""
+    stays on the card (dit_stays_on_card)."""
     if getattr(orig, "_ace_studio", False):
         return orig
 
     def wrapped(handler, *args, **kwargs):
-        if not (getattr(handler, "offload_to_cpu", False) and getattr(handler, "offload_dit_to_cpu", False)):
+        with dit_stays_on_card(handler):
             return orig(handler, *args, **kwargs)
-        handler.offload_dit_to_cpu = False
-        try:
-            return orig(handler, *args, **kwargs)
-        finally:
-            handler.offload_dit_to_cpu = True
-            handler._recursive_to_device(handler.model, "cpu")
-            handler._release_system_memory()
 
     wrapped._ace_studio = True
     return wrapped
@@ -156,6 +168,27 @@ class Request:
     lokr_scale: float = 1.0
     profile: str = "standard"          # key in PROFILES (model choice in the page)
     decoder: str = "official"          # key in DECODERS
+    time_lyrics: bool = True           # LRC module L1: work out when every word is sung (off for the benchmark)
+
+
+@dataclass
+class TimingRequest:
+    """"Time the lyrics" of a song that is already in the library (LRC module L1): imports, YuE2 songs, songs from
+    before L1. The ACE-Step music model listens to the song itself; nothing new is made."""
+    entry_id: str
+    audio_path: str
+    lyrics: str
+    title: str = ""
+    style: str = ""
+    language: str = ""
+    bpm: Optional[int] = None
+    keyscale: str = ""
+    timesignature: str = ""
+    duration: float = 0.0
+    profile: str = "standard"          # the model to load when none is loaded; a loaded one is used as it is
+    # CODE 3.5: the person agreed to replace timing changed by hand. Retry asks again when it did not and the timing
+    # was changed by hand since.
+    replace_edited: bool = False
 
 
 def wants_instrumental(mode: str, instrumental: bool, lyrics: str) -> bool:
@@ -178,6 +211,7 @@ class Version:
     seconds: float
     lm: dict = field(default_factory=dict)
     language: str = ""                 # the vocal language handed to the music model
+    words: Optional[dict] = None       # LRC module L1: the lyric timing (app/lyric_timing.document), None = none
 
 
 ProgressFn = Callable[[float, str], None]
@@ -554,6 +588,7 @@ class Engine:
         # 1 of 2). Then we make the rest in extra rounds with the next seeds, instead of handing back one version.
         versions: list[Version] = []
         t0 = time.time()
+        timing_s = 0.0
         for _round in range(n):
             todo = min(n - len(versions), self.max_batch)
             if todo <= 0:
@@ -580,10 +615,140 @@ class Engine:
                 raise RuntimeError(result.error or result.status_message or "generation failed")
             lm = (result.extra_outputs or {}).get("lm_metadata") or {}
             lm = {k: v for k, v in lm.items() if isinstance(v, (str, int, float, bool)) or v is None}
-            versions += [Version(path=a["path"], seed=(a.get("params") or {}).get("seed"), seconds=0.0, lm=lm,
-                                 language=language)
-                         for a in result.audios[:todo]]
-        took = time.time() - t0
+            new = [Version(path=a["path"], seed=(a.get("params") or {}).get("seed"), seconds=0.0, lm=lm,
+                           language=language)
+                   for a in result.audios[:todo]]
+            if req.time_lyrics and needs_language(req):
+                t_timing = time.time()
+                self._time_versions(new, result.extra_outputs, _progress)
+                timing_s += time.time() - t_timing
+            versions += new
+        took = time.time() - t0 - timing_s  # the generation itself, as before L1 (the benchmark compares on it)
         for v in versions:
             v.seconds = took
         return versions
+
+    # ---------------------------------------------------------------- lyric timing (LRC module L1)
+    def _time_versions(self, new: list, ex: Optional[dict], progress) -> None:
+        """While the song is made: ACE-Step hands back the latent and the conditioning of every version, so one extra
+        step of the music model gives its attention per word (+1.5-3.8 s per version, measured 20 Dec). A timing that
+        fails never costs the song: it is made, and "Time the lyrics" can try again later."""
+        if not ex or ex.get("pred_latents") is None or ex.get("lyric_token_idss") is None:
+            print("[music-lab] no lyric timing: ACE-Step kept no latents (its save-memory mode is on)", flush=True)
+            return
+        progress(0.99, "Timing the lyrics")
+        with dit_stays_on_card(self.dit):
+            for i, v in enumerate(new):
+                self.check_stop()
+                try:
+                    v.words = self._lyric_doc(ex, i, sf.info(v.path).duration, "create")
+                except Stopped:
+                    raise
+                except Exception as e:  # noqa: BLE001
+                    print(f"[music-lab] lyric timing of one version failed, the song is kept: {e}", flush=True)
+        self.check_stop()
+
+    def _lyric_doc(self, ex: dict, index: int, duration: float, how: str) -> dict:
+        """The timing of version `index` from generate_music's extra_outputs (lyric_timing.align does the rest)."""
+        dit = self.dit
+        t0 = time.time()
+        ids = ex["lyric_token_idss"][index:index + 1]
+        language = header_language(dit.text_tokenizer, ids)
+        with attention_matrix() as got:
+            res = dit.get_lyric_timestamp(
+                pred_latent=ex["pred_latents"][index:index + 1],
+                encoder_hidden_states=ex["encoder_hidden_states"][index:index + 1],
+                encoder_attention_mask=ex["encoder_attention_mask"][index:index + 1],
+                context_latents=ex["context_latents"][index:index + 1], lyric_token_ids=ids,
+                total_duration_seconds=float(duration), vocal_language=language,
+                inference_steps=int(self.sampling["inference_steps"]), seed=42)
+        if not res.get("success"):
+            raise RuntimeError(res.get("error") or "ACE-Step found no timing")
+        if "calc" not in got:
+            raise RuntimeError("ACE-Step did not hand over its attention matrix (another ACE-Step version?)")
+        texts = lyric_timing.decode_tokens(got["tokens"],
+                                           lambda t: dit.text_tokenizer.decode(t, skip_special_tokens=False))
+        lines = lyric_timing.align(got["calc"], texts, duration)
+        return lyric_timing.document(lines, duration, how, model=self.profile or self.dit_config, language=language,
+                                     seconds=time.time() - t0)
+
+    def time_song(self, req: "TimingRequest", tmp: str, progress: Callable[[str], None] = lambda _s: None) -> dict:
+        """"Time the lyrics" afterwards (proef 20 Dec, "achteraf t2m"): the conditioning comes from the lyrics and the
+        style as for a new song, the latent from the song itself (the audio decoder in reverse). ACE-Step has no public
+        function that only builds the conditioning, so it makes a song of ONE step (thrown away) and hands back its
+        conditioning; its own latent is then replaced by the real one."""
+        if not self.ready:
+            raise RuntimeError("models are not loaded yet")
+        self.set_lokr(None)  # measured on the plain model; the next song puts its own sound back
+        dit = self.dit
+        t0 = time.time()
+        duration = sf.info(req.audio_path).duration
+        # The song's own language, else "unknown". Not asked of the songwriter (21 Dec): it answered "unknown" for
+        # English lyrics anyway (also in Create), took 5-10 s, and Midnight Diner timed with "unknown" gave the same
+        # words as the trial with "en" (98 % within 0.15 s).
+        language = (req.language or "").strip().lower()
+        if language not in VALID_LANGUAGES:
+            language = "unknown"
+        self.check_stop()
+        progress("Listening to the song")
+        wav = dit.process_src_audio(req.audio_path)
+        if wav is None:
+            raise RuntimeError("ACE-Step could not read the audio of this song")
+        torch.manual_seed(0)  # ACE-Step's audio encoder samples from the global random generator
+        with dit._load_model_context("vae"):
+            real = dit._encode_audio_to_latents(wav.to(dit.device)).unsqueeze(0).float().cpu()  # [1, frames, dim]
+        del wav
+        self.check_stop()
+        progress("Reading the lyrics")
+        params = GenerationParams(task_type="text2music", caption=req.style or "", lyrics=req.lyrics,
+                                  instrumental=False, vocal_language=language, duration=float(duration),
+                                  bpm=req.bpm, keyscale=req.keyscale or "", timesignature=req.timesignature or "",
+                                  inference_steps=1, shift=self.sampling.get("shift", 1.0), seed=1, thinking=False,
+                                  use_cot_caption=False, use_cot_metas=False, use_cot_language=False)
+        config = GenerationConfig(batch_size=1, use_random_seed=False, seeds=[1], audio_format="flac")
+        with dit_stays_on_card(dit):
+            result = generate_music(dit, None, params, config, save_dir=tmp)
+            self.check_stop()
+            ex = dict(result.extra_outputs or {}) if result.success else {}
+            if ex.get("context_latents") is None or ex.get("lyric_token_idss") is None:
+                raise RuntimeError(result.error or "ACE-Step kept no conditioning (its save-memory mode is on)")
+            n = ex["context_latents"].shape[1]
+            lat = real[:, :n]
+            if lat.shape[1] < n:  # a frame or two short: repeat the last one
+                lat = torch.cat([lat, lat[:, -1:].repeat(1, n - lat.shape[1], 1)], 1)
+            ex["pred_latents"] = lat.to(ex["pred_latents"].dtype if ex.get("pred_latents") is not None else lat.dtype)
+            progress("Timing the lyrics")
+            doc = self._lyric_doc(ex, 0, duration, "after")
+        doc["seconds"] = round(time.time() - t0, 2)
+        return doc
+
+
+_LANGUAGE_HEAD = re.compile(r"^# Languages\n(.*?)\n\n# Lyric\n", re.S)
+
+
+def header_language(tokenizer, ids) -> str:
+    """The language ACE-Step really wrote above the lyrics (it can come from the songwriter's metas instead of what we
+    handed over): get_lyric_timestamp needs the same one to know where the lyrics start."""
+    seq = ids[0].tolist() if hasattr(ids, "tolist") else list(ids[0])
+    m = _LANGUAGE_HEAD.match(tokenizer.decode(seq[:48], skip_special_tokens=False))
+    return m.group(1) if m else "unknown"
+
+
+@contextlib.contextmanager
+def attention_matrix():
+    """What ACE-Step's own DTW gets (the cleaned-up attention per token and frame), caught on its way in. ACE-Step's
+    own timing is still made (and thrown away): its DTW cannot start after an intro (see app/lyric_timing.py)."""
+    from acestep.core.scoring import dit_alignment
+    got = {}
+    cls = dit_alignment.MusicStampsAligner
+    orig = cls.get_timestamps_and_lrc
+
+    def catch(self, calc_matrix, lyrics_tokens, total_duration_seconds):
+        got.update(calc=np.asarray(calc_matrix, dtype=np.float32), tokens=list(lyrics_tokens))
+        return orig(self, calc_matrix, lyrics_tokens, total_duration_seconds)
+
+    cls.get_timestamps_and_lrc = catch
+    try:
+        yield got
+    finally:
+        cls.get_timestamps_and_lrc = orig

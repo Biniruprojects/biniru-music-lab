@@ -69,7 +69,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ask-dialog p { margin: 0 0 12px; color: var(--dim); font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
 .ask-dialog .field { margin-bottom: 12px; }
 .ask-dialog textarea { font: 12px ui-monospace, Consolas, monospace; margin-bottom: 12px; }
+/* L1: lyrics to paste (Time the lyrics…): the normal letter, as wide as the window */
+.ask-dialog .field textarea { font: inherit; font-size: 14px; width: 100%; resize: vertical; margin-bottom: 0; }
 .ask-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.ask-buttons #ask-extra { margin-right: auto; }
 .ask-buttons .chip { min-height: 34px; padding: 6px 16px; }
 .ask-buttons .ask-ok { color: var(--text); border-color: var(--accent); font-weight: 600; }
 .ask-buttons .ask-ok.danger { color: var(--bad); border-color: var(--bad); }
@@ -539,3 +542,185 @@ kbd { font: 12px ui-monospace, Consolas, monospace; padding: 1px 5px; border: 1p
 .studio-down-card h2 { margin: 0 0 8px; font-size: 20px; }
 .studio-down-card p { margin: 0; color: var(--dim); line-height: 1.5; }
 .studio-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+/* L2 (21 Dec): the lyric timing editor (web/lyric-editor.js), the whole window. L3 puts it in the Lyric Video tab. */
+.lyric-editor { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 14px 20px 10px;
+  border: 0; border-radius: 0; background: var(--bg); color: var(--text); }
+.lyric-editor[open] { display: flex; flex-direction: column; gap: 10px; }
+.lyric-editor::backdrop { background: var(--bg); }
+.le-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.le-head h2 { margin: 0; font-size: 18px; }
+.le-status { color: var(--dim); font-size: 13px; }
+.le-status.bad { color: var(--bad); }
+.le-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.le-early { font-size: 13px; color: var(--dim); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.le-early input { width: 72px; padding: 4px 6px; }
+.le-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 30%); gap: 14px; }
+.le-stage { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px 30px;
+  display: flex; flex-direction: column; justify-content: center; gap: 18px; overflow: hidden; }
+.le-stage .prev, .le-stage .nextline { color: var(--dim); font-size: 19px; }
+.le-stage .cur { font-size: clamp(24px, 3vw, 42px); font-weight: 700; line-height: 1.3; color: var(--dim); }
+.le-stage span[data-k] { cursor: pointer; border-radius: 6px; padding: 0 2px; }
+.le-stage .sung { color: var(--text); }
+.le-stage .now { color: var(--accent); }
+.le-stage .sel { outline: 2px solid var(--accent2); }
+.le-stage .next { background: var(--accent2); color: #fff; }
+.le-sec { display: inline-block; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--accent2-text); margin-right: 10px; vertical-align: middle; }
+.le-lines { margin: 0; padding: 6px; list-style: none; overflow-y: auto; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); }
+.le-lines li { padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: 14px; display: flex; flex-wrap: wrap;
+  gap: 2px 8px; }
+.le-lines li:hover { background: var(--panel2); }
+.le-lines li.now .le-txt { color: var(--accent); }
+.le-lines li.sel { background: var(--panel2); box-shadow: inset 3px 0 0 var(--accent2); }
+.le-lines .le-t { color: var(--dim); font-variant-numeric: tabular-nums; font-size: 12px; min-width: 56px; padding-top: 2px; }
+.le-lines .le-txt { flex: 1; min-width: 0; }
+.le-lines .le-sec { width: 100%; margin: 6px 0 0; }
+.le-transport { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.le-transport select { width: auto; padding: 5px 8px; }
+.le-time { font-variant-numeric: tabular-nums; min-width: 150px; }
+.le-zoom { margin-left: auto; font-size: 13px; color: var(--dim); display: flex; align-items: center; gap: 6px; }
+.le-zoom input { accent-color: var(--accent); }
+.le-tapbar { display: flex; align-items: center; gap: 14px; padding: 8px 14px; border: 1px solid var(--accent2);
+  border-radius: var(--radius); background: var(--panel); font-size: 14px; }
+.le-tapbar > span { flex: 1; }
+/* the pink a shade darker: white on --accent2 was 3.6:1, this is 4.8:1 (dark) and 6.3:1 (light) */
+.le-tapbtn { font-weight: 800; font-size: 18px; padding: 10px 40px; border-radius: 99px; border: 0; cursor: pointer;
+  background: color-mix(in srgb, var(--accent2) 85%, #000); color: #fff; touch-action: manipulation; }
+.le-timeline { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 0 4px; }
+.le-scroll { overflow-x: auto; overflow-y: hidden; }
+.le-inner { position: relative; height: 128px; }
+.le-wave { position: sticky; left: 0; display: block; height: 128px; }
+.le-words { position: absolute; top: 0; left: 0; height: 128px; }
+.le-word { position: absolute; top: 82px; height: 32px; padding: 0 4px; font-size: 12px; line-height: 30px; white-space: nowrap;
+  overflow: hidden; border-radius: 5px; user-select: none; touch-action: none; color: var(--text);
+  background: color-mix(in srgb, var(--accent) 26%, var(--panel2)); border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); }
+.le-word.odd { top: 44px; background: color-mix(in srgb, var(--accent2) 24%, var(--panel2));
+  border-color: color-mix(in srgb, var(--accent2) 60%, transparent); }  /* the lines take turns: two rows */
+.le-word.in-line { box-shadow: inset 0 0 0 1px var(--text); }
+.le-word.now { font-weight: 700; }
+.le-word.next { background: var(--accent2); color: #fff; }
+.le-word.sel { background: var(--accent); border-color: var(--accent); color: #16110a; }
+.le-playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); pointer-events: none; }
+/* 21 Dec: lines the model did not find in the song (a YuE2 cover that sings other words), until someone places them */
+.le-lost { font-size: 13px; color: var(--bad); padding: 2px 0; border: 0; background: transparent; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px; }  /* a way to the first such line */
+.le-lost:hover { text-decoration-thickness: 2px; }
+.le-lines li.lost .le-txt { color: var(--dim); font-style: italic; }
+.le-lines li.lost .le-txt::after { content: " · not in the video"; color: var(--bad); font-style: normal; font-size: 12px; }
+.le-word.lost { background: transparent; border-style: dashed; color: var(--dim); }
+.le-lost-tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--bad); margin-right: 10px;
+  vertical-align: middle; }
+.le-keys { margin: 0; }
+.le-more { padding: 0; border: 0; background: transparent; color: var(--text); font-size: inherit; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }  /* "All keys…" / "Fewer keys" */
+
+/* LRC module L3: tabs like a browser (Library · Lyric video — Song A · …) and the project over the whole studio */
+.lv-tabs { flex: none; display: flex; align-items: flex-end; gap: 4px; padding: 8px 22px 0; border-bottom: 1px solid var(--line);
+  overflow-x: auto; }
+.lv-tab { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-bottom: 0;
+  border-radius: 10px 10px 0 0; background: var(--panel); color: var(--dim); font-size: 14px; white-space: nowrap; }
+button.lv-tab { cursor: pointer; }
+.lv-tab.active { background: var(--panel2); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+.lv-tab-name { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; max-width: 260px; overflow: hidden;
+  text-overflow: ellipsis; }
+.lv-tab-x { background: none; border: 0; color: var(--dim); font-size: 17px; line-height: 1; padding: 0; cursor: pointer;
+  border-radius: 6px; min-width: 24px; min-height: 24px; display: grid; place-items: center; }  /* review 22 Dec: was 18×17 */
+.lv-tab-x:hover { color: var(--text); background: var(--line); }
+.lv-tab-busy { font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
+body.lv-on .layout, body.lv-on .playbar { display: none !important; }
+.lv-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 20px 8px; }
+.lv-top { flex: 1; min-height: 0; display: grid; gap: 14px;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 250px) minmax(260px, 310px); }
+.lv-stage { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; background: #050608;
+  border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.lv-frame { position: relative; flex: none; }
+.lv-canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+.lv-safe { position: absolute; border: 1px dashed rgba(255, 255, 255, .6); pointer-events: none; }
+.lv-empty { max-width: 480px; padding: 24px; text-align: center; color: #e9eaf0; }
+.lv-empty h3 { margin: 0 0 8px; }
+.lv-linescol { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.lv-linescol h3, .lv-group h3, .lv-videos h3 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--dim); }
+.lv-lines { flex: 1; min-height: 0; display: flex; }
+.lv-lines .le-lines { flex: 1; }
+.lv-side { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 12px 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.lv-sidehead { display: flex; align-items: baseline; gap: 10px; }
+.lv-title { flex: 1; min-width: 0; margin: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-saved { font-size: 12px; color: var(--dim); }
+.lv-settings { display: flex; flex-direction: column; gap: 12px; }
+.lv-group { display: flex; flex-direction: column; gap: 6px; }
+.lv-group .hint { margin: 0; }
+.lv-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.lv-looks { grid-template-columns: 1fr; }
+.lv-fonts, .lv-sizes { grid-template-columns: 1fr 1fr; }
+.lv-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; padding: 7px 9px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--panel2); color: var(--text); text-align: left;
+  cursor: pointer; }
+.lv-opt:hover { border-color: var(--dim); }
+.lv-opt.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.lv-opt-label { font-size: 15px; font-weight: 700; }
+.lv-fonts .lv-opt-label { font-size: 18px; font-weight: 400; }
+.lv-opt-note { font-size: 12px; color: var(--dim); }
+/* L5: the gallery of looks, each with a small live picture of the song. Review 22 Dec: a compact grid (7 tall cards hid
+   Format and Size, and on a laptop not one card was in view); what the chosen look is goes under it. */
+.lv-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.lv-look { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; padding: 5px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--panel2); color: var(--text); text-align: left;
+  cursor: pointer; }
+.lv-look:hover { border-color: var(--dim); }
+.lv-look.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.lv-look.bad { opacity: .85; }
+.lv-look .lv-opt-label { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-thumb { display: block; width: 100%; height: 72px; object-fit: contain; border-radius: 6px; background: #000; }
+.lv-gallery.untimed .lv-thumb { display: none; }  /* before the timing there is nothing of the song to show */
+.lv-look-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 0 2px; }
+.lv-look-by { font-size: 11px; color: var(--dim); }
+.lv-look-bad { font-size: 12px; color: var(--bad); font-weight: 600; }
+.lv-lookabout { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 9px; background: var(--panel2); }
+.lv-lookabout p { margin: 0; }
+.lv-look-note { font-size: 13px; }
+.lv-lookacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.lv-skipped summary { font-size: 12px; color: var(--dim); cursor: pointer; }
+.lv-skipped .hint { margin: 4px 0 0; }
+.lv-skipped .chip { margin-top: 6px; }
+.lv-looktools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }  /* L8: more looks */
+.lv-more { font-size: 12px; color: var(--dim); }
+.lv-safe-switch, .lv-made { min-height: 24px; }
+.lv-render, .lv-videos { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+/* Render stays in view at the bottom of the column, however far the settings scroll (review 22 Dec) */
+.lv-render { position: sticky; bottom: -12px; z-index: 2; padding: 12px 0; background: var(--panel);
+  box-shadow: 0 -10px 12px -10px rgba(0, 0, 0, .45); }
+.lv-render .hint { margin: 0; }
+.lv-go { padding: 10px 14px; font-size: 16px; }
+.lv-render .lv-go.primary { border: 0; border-radius: 99px; font-weight: 800; color: #16110a;
+  background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+.lv-render .lv-go.primary:disabled { opacity: .4; cursor: not-allowed; }
+.lv-donebtns { display: flex; flex-wrap: wrap; gap: 6px; }
+.lv-vlist li.new { box-shadow: inset 0 0 0 1px var(--ok); }
+.lv-progress { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.lv-bar { align-self: stretch; height: 8px; border-radius: 99px; background: var(--panel2); overflow: hidden; }
+.lv-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .3s; }
+.lv-msg { margin: 0; font-size: 13px; }
+.lv-progress.error .lv-msg { color: var(--bad); }
+.lv-progress.done .lv-msg { color: var(--ok); }
+.lv-lostnote { margin: 0; padding-left: 9px; border-left: 3px solid var(--bad); font-size: 13px; color: var(--dim); }
+.lv-vlist { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lv-vlist li { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 9px; background: var(--panel2); }
+.lv-vname { font-weight: 600; }
+.lv-vmeta { font-size: 12px; color: var(--dim); }
+.lv-vbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+.lv-editor { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.lv-editor .le-head h2 { font-size: 15px; }
+/* folded (a low window, review 22 Dec): only the title, "Fix the timing ▾" and the play row */
+.lv-editor.folded .le-timeline, .lv-editor.folded .le-keys, .lv-editor.folded .le-tools { display: none; }
+.lv-fold { margin-left: auto; }
+.lv-watch { width: min(1200px, 94vw); padding: 14px; background: var(--panel); color: var(--text); border: 1px solid var(--line);
+  border-radius: var(--radius); }
+.lv-watch video { display: block; width: 100%; max-height: 76vh; background: #000; border-radius: 8px; }
+.lv-watch::backdrop { background: rgba(0, 0, 0, .75); }
+@media (max-width: 1100px) {
+  .lv-top { grid-template-columns: minmax(0, 1fr) minmax(250px, 290px); }
+  .lv-linescol { display: none; }
+}

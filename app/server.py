@@ -17,24 +17,28 @@ import tempfile
 import threading
 import time
 import traceback
+import urllib.parse
 import uuid
 from typing import List, Optional
 
 import soundfile as sf
 import uvicorn
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import Request as HttpRequest
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 from starlette.background import BackgroundTask
 
-from . import (NAME, VERSION, audiotools, bench, cover, hardware, loras, models, projects, prompts, recipe, settings,
-               sounds, storage, system)
+from . import (NAME, VERSION, audiotools, bench, cover, hardware, loras, lyric_timing, lyric_video, models, projects,
+               prompts, recipe, settings, sounds, storage, system)
+from . import looks as looks_mod
 from .backends import card_of
 from .downloads import Downloads
 from .yue_install import YueInstall
-from .engine import DECODERS, PAGE_REMIX_METHODS, REMIX_METHODS, Engine, Request, wants_instrumental
-from .jobs import JobRunner
+from .engine import (DECODERS, PAGE_REMIX_METHODS, REMIX_METHODS, Engine, Request, TimingRequest,
+                     wants_instrumental)
+from .jobs import AskFirst, JobRunner
 from . import library as libmod
 from .library import MAX_TITLE, InUseError, Library, clean_name, safe_name
 from .settings import SETTINGS
@@ -57,6 +61,9 @@ monitor = hardware.Monitor(sources={}, background=False) if settings.env("HARDWA
 # second studio started by hand, before main() found the port taken: a job the first studio had just finished could be
 # written back and run again. Now main() does it, after the port check.
 runner = JobRunner(engine, library, monitor=monitor, restore=False)
+# LRC module L3: a lyric video renders in the page on the card; the line and the render wait for each other
+card_hold = lyric_video.CardHold(runner, library.root)
+runner.card_hold = card_hold
 project_store = projects.Projects(LIBRARY_DIR, library)  # M10: projects; new jobs go into the active one
 runner.stamp = project_store.stamp
 downloads = Downloads()
@@ -81,6 +88,9 @@ PAGE_HEADERS = [
     (b"x-frame-options", b"DENY"),
     (b"x-content-type-options", b"nosniff"),
     (b"referrer-policy", b"no-referrer"),
+    # SEC L8: another website may not embed the studio's songs and videos (<video src="http://127.0.0.1:7870/…">) to
+    # find out which exist and how long they are. The page itself is the same origin, so it is not affected.
+    (b"cross-origin-resource-policy", b"same-origin"),
     # 'unsafe-inline' for styles: the page sets a few style="" attributes from code (colours, widths).
     (b"content-security-policy", b"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
                                  b"img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; "
@@ -566,7 +576,8 @@ def _bench_request(card):
                                  duration=cover.song_length_guess(p["lyrics"], runner.timing.rates["yue2:line_s"]))
     return Request(mode="create", style=p["style"], lyrics=p["lyrics"], instrumental=False, duration=p["duration"],
                    bpm=p["bpm"], keyscale=p["keyscale"], seed=p["seed"], versions=p["versions"], use_lm=True,
-                   rewrite_style=False, lokr=None, lokr_scale=1.0, profile=card.key, decoder="official")
+                   rewrite_style=False, lokr=None, lokr_scale=1.0, profile=card.key, decoder="official",
+                   time_lyrics=False)  # L1: the scores stay comparable with those from before the lyric timing
 
 
 def _older_jobs(measured: set) -> list:
@@ -984,11 +995,15 @@ def job_stop(job_id: str):
 
 
 @app.post("/api/jobs/{job_id}/retry")
-def job_retry(job_id: str):
+def job_retry(job_id: str, replace_edited: bool = False):
+    """CODE 3.5: 409 when a "Time the lyrics" would replace timing changed by hand since (the page asks, then sends
+    replace_edited=true)."""
     try:
-        return runner.retry(job_id).public()
+        return runner.retry(job_id, replace_edited=replace_edited).public()
     except KeyError:
         raise HTTPException(404, "unknown job")
+    except AskFirst as e:
+        raise HTTPException(409, str(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -1090,6 +1105,444 @@ def library_download(entry_id: str, fmt: str = "mp3"):
     return FileResponse(path, media_type=MEDIA[fmt], filename=f"{_file_name(meta)}.{fmt}")
 
 
+# ------------------------------------------------------------------ LRC module L1: when every word is sung
+class TimingBody(BaseModel):
+    lyrics: Optional[str] = Field(None, max_length=8000)  # for a song without lyrics of its own (an import)
+    replace_edited: bool = False  # L2: timing again replaces what was changed by hand; the page asks first
+
+
+def _timing_profile(meta: dict) -> str:
+    """The ACE-Step model that listens when none is loaded: the song's own, else Standard, else any that is there.
+    "" = no ACE-Step model is installed."""
+    keys = [c.key for b in runner.backends if b.key == "ace" for c in b.cards() if c.available]
+    for key in (meta.get("profile"), "standard", *keys):
+        if key in keys:
+            return key
+    return ""
+
+
+@app.post("/api/library/{entry_id}/timing")
+def library_timing(entry_id: str, b: TimingBody):
+    """"Time the lyrics": a job in the line that works out when every word is sung (words.json next to the song). New
+    ACE-Step songs get it while they are made; this is for imports, YuE2 songs and songs from before."""
+    try:
+        meta = library.get(entry_id)
+        audio = library.audio_path(entry_id)
+    except KeyError:
+        raise HTTPException(404, "That song is not there any more.")
+    if meta.get("instrumental"):
+        raise HTTPException(400, "This song has no singing: there are no lyrics to time.")
+    own = (meta.get("lyrics") or "").strip()
+    lyrics = (b.lyrics if b.lyrics is not None else own).strip()
+    if not cover.lyric_lines(lyrics):
+        raise HTTPException(400, "This song has no lyrics yet. Paste them, or find them on LRCLIB, and time them then.")
+    profile = _timing_profile(meta)
+    if not profile:
+        raise HTTPException(400, "Timing the lyrics needs an ACE-Step model. Download the starter pack first "
+                                 "(Models & settings).")
+    with runner._lock:  # CODE 3.2: a job added by another request meanwhile changed the dict while it was read
+        jobs = [(j, runner._work.get(j.id, (None,))[0]) for j in runner.jobs.values()]
+    for j, req in jobs:  # pressed twice: the job that is already in line
+        if j.kind == "timing" and j.state in ("queued", "running") and getattr(req, "entry_id", None) == entry_id:
+            return _queued([j])
+    if (meta.get("lyric_timing") or {}).get("edited") and not b.replace_edited:
+        raise HTTPException(409, lyric_timing.EDITED_BY_HAND)
+    if not own:  # an import: the pasted lyrics become the song's own
+        library.remember(entry_id, "lyrics", lyrics)
+    lm = meta.get("lm") or {}
+    req = TimingRequest(entry_id=entry_id, audio_path=audio, lyrics=lyrics, title=meta.get("title", ""),
+                        style=meta.get("style") or "", language=meta.get("language") or "",
+                        bpm=meta.get("bpm") or _int_or_none(lm.get("bpm")), keyscale=meta.get("keyscale") or
+                        str(lm.get("keyscale") or ""), timesignature=str(lm.get("timesignature") or ""),
+                        duration=float(meta.get("duration") or 0), profile=profile, replace_edited=b.replace_edited)
+    job = runner.submit(req, {"title": meta.get("title") or "Song", "mode": "timing", "entry": entry_id})
+    return _queued([job])
+
+
+def _int_or_none(v) -> Optional[int]:
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        return None
+
+
+LYRIC_FILES = {"lrc": ("", "lrc"), "elrc": (" (per word)", "lrc"), "srt": ("", "srt"), "json": (" (words)", "json")}
+
+
+@app.get("/api/library/{entry_id}/lyrics")
+def library_lyrics(entry_id: str, fmt: str = "lrc"):
+    """The timed lyrics as a file: LRC (per line), enhanced LRC (per word), SRT (subtitles) or the words as JSON."""
+    if fmt not in LYRIC_FILES:
+        raise HTTPException(400, "fmt must be lrc, elrc, srt or json")
+    try:
+        meta = library.get(entry_id)
+        doc = library.words(entry_id)
+    except KeyError:
+        raise HTTPException(404, "That song is not there any more.")
+    if not doc:
+        raise HTTPException(404, "This song's lyrics are not timed yet (⋯ › Time the lyrics).")
+    text = lyric_timing.render(doc, fmt, title=meta.get("title", ""))
+    extra, ext = LYRIC_FILES[fmt]
+    name = f"{_file_name(meta, extra)}.{ext}"
+    media = lyric_timing.FORMATS[fmt][1] + "; charset=utf-8"
+    return Response(text.encode("utf-8"), media_type=media,
+                    headers={"Content-Disposition": f"attachment; filename*=utf-8''{urllib.parse.quote(name)}"})
+
+
+# ------------------------------------------------------------------ LRC module L2: the timing editor
+class WordsBody(BaseModel):
+    times: List[List[float]] = Field(..., max_length=lyric_timing.MAX_WORDS)  # [start, end] per word, in order
+    show_early: Optional[float] = Field(None, ge=0, le=lyric_timing.MAX_EARLY)
+    # ALL the lines a person moved or tapped (CODE 1.3: a line not in it is not placed); not sent = left as they are
+    placed: Optional[List[int]] = Field(None, max_length=lyric_timing.MAX_WORDS)
+    made: Optional[str] = Field(None, max_length=40)  # CODE 1.2: the "made" of the timing the editor opened
+
+
+def _words_of(entry_id: str) -> tuple:
+    try:
+        meta = library.get(entry_id)
+        doc = library.words(entry_id)
+        auto = lyric_timing.load_auto(library.path(entry_id)) is not None
+    except KeyError:
+        raise HTTPException(404, "That song is not there any more.")
+    if not doc:
+        raise HTTPException(404, "This song's lyrics are not timed yet (⋯ › Time the lyrics).")
+    return meta, doc, auto
+
+
+@app.get("/api/library/{entry_id}/words")
+def library_words(entry_id: str):
+    """What the editor opens with: the timing, whether the model's own version is there to go back to, and the
+    default for "Show words early"."""
+    meta, doc, auto = _words_of(entry_id)
+    return {"words": doc, "made": doc.get("made", ""), "auto": auto, "show_early_default": lyric_timing.SHOW_EARLY,
+            "found_min": lyric_timing.FOUND, "duration": meta.get("duration"), "title": meta.get("title", "")}
+
+
+@app.put("/api/library/{entry_id}/words")
+def library_words_save(entry_id: str, b: WordsBody):
+    """The editor saves by itself after every change: new times for the words (the words themselves stay). With made
+    (CODE 1.2): 409 when the song was timed again since the editor opened it; the page then opens the new timing."""
+    try:
+        doc = library.edit_words(entry_id, b.times, b.show_early, b.placed, made=b.made)
+    except lyric_timing.TimedAgain:
+        raise HTTPException(409, lyric_timing.TIMED_AGAIN)
+    except KeyError:
+        raise HTTPException(404, "That song is not there any more.")
+    except LookupError:
+        raise HTTPException(404, "This song's lyrics are not timed yet (⋯ › Time the lyrics).")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"saved": doc["edited"], "summary": lyric_timing.summary(doc)}
+
+
+@app.post("/api/library/{entry_id}/words/reset")
+def library_words_reset(entry_id: str):
+    """"Back to the model's timing": what the model found replaces the changes made by hand."""
+    try:
+        doc = library.reset_words(entry_id)
+    except KeyError:
+        raise HTTPException(404, "That song is not there any more.")
+    except LookupError:
+        raise HTTPException(404, "The model's own timing of this song is not there.")
+    return {"words": doc}
+
+
+PEAKS_PER_SECOND = 50  # one bar per 20 ms: enough to see where a word begins when zoomed in
+
+
+@app.get("/api/library/{entry_id}/peaks")
+def library_peaks(entry_id: str):
+    """A finer waveform than the card's 600 bars, for the editor's timeline (a 4-minute song: 12,000 bars)."""
+    try:
+        meta = library.get(entry_id)
+        path = library.audio_path(entry_id)
+    except KeyError:
+        raise HTTPException(404, "That song is not there any more.")
+    dur = float(meta.get("duration") or sf.info(path).duration)
+    bins = max(1, min(int(dur * PEAKS_PER_SECOND), libmod.MAX_SECONDS * PEAKS_PER_SECOND))
+    return {"per_second": bins / max(dur, 1e-6), "peaks": libmod.peaks(path, bins)}
+
+
+# ------------------------------------------------------------------ LRC module L3: the lyric video (app/lyric_video.py)
+# The page draws and codes the video; here: the project of each song, the open tabs, the card, and ffmpeg at the end.
+_video_lock = threading.Lock()  # one project or tabs file written at a time
+
+
+def _song_folder(entry_id: str) -> tuple:
+    try:
+        return library.get(entry_id), library.path(entry_id)
+    except KeyError:
+        raise HTTPException(404, "That song is not there any more.")
+
+
+def _exists(entry_id: str) -> bool:
+    try:
+        library.path(entry_id)
+        return True
+    except KeyError:
+        return False
+
+
+def _remember_videos(entry_id: str, folder: str) -> list:
+    """The videos as the library list shows them (Download ▾), kept in meta so the list needs no folder scan."""
+    vids = lyric_video.videos(folder)
+    try:
+        library.remember(entry_id, "videos", [{k: v[k] for k in ("file", "look", "format", "resolution")} for v in vids])
+    except KeyError:
+        pass
+    return vids
+
+
+class VideoProjectBody(BaseModel):
+    look: Optional[str] = Field(None, max_length=40)
+    font: Optional[str] = Field(None, max_length=40)
+    format: Optional[str] = Field(None, max_length=8)
+    resolution: Optional[str] = Field(None, max_length=8)
+    made_with: Optional[bool] = None
+    position: Optional[float] = Field(None, ge=0)
+
+
+@app.get("/api/library/{entry_id}/lyricvideo")
+def lyricvideo_get(entry_id: str):
+    """What the Lyric Video tab opens with: the project as it was left, the videos made, and what the song has."""
+    meta, folder = _song_folder(entry_id)
+    return {"project": lyric_video.load_project(folder), "videos": lyric_video.videos(folder),
+            "title": meta.get("title", ""), "duration": meta.get("duration"), "style": meta.get("style") or "",
+            "timed": bool(meta.get("lyric_timing")), "instrumental": bool(meta.get("instrumental")),
+            "has_lyrics": bool((meta.get("lyrics") or "").strip())}
+
+
+@app.put("/api/library/{entry_id}/lyricvideo")
+def lyricvideo_save(entry_id: str, b: VideoProjectBody):
+    """The tab saves by itself after every change: only what was sent changes, the rest of the project stays."""
+    _, folder = _song_folder(entry_id)
+    with _video_lock:
+        project = lyric_video.load_project(folder)
+        project.update({k: v for k, v in b.model_dump().items() if v is not None})
+        return lyric_video.save_project(folder, project)
+
+
+class TabsBody(BaseModel):
+    open: List[str] = Field([], max_length=lyric_video.MAX_TABS)
+    active: str = Field("", max_length=40)
+
+
+@app.get("/api/lyricvideo/tabs")
+def lyricvideo_tabs():
+    """The lyric video projects that were open: after a restart the studio opens the same tabs."""
+    return lyric_video.load_tabs(library.root, _exists)
+
+
+@app.put("/api/lyricvideo/tabs")
+def lyricvideo_tabs_save(b: TabsBody):
+    with _video_lock:
+        return lyric_video.save_tabs(library.root, [x for x in b.open if _exists(x)], b.active)
+
+
+class VideoAskBody(BaseModel):
+    entry_id: str = Field(..., max_length=40)
+    mb: Optional[int] = Field(None, ge=0, le=1024 ** 2)  # the page's guess of the video's size, in MB
+
+
+@app.post("/api/video/ask")
+def video_ask(b: VideoAskBody):
+    """May this song's video render now? While a job runs (or another video renders) the answer is no, with what it
+    waits for; the page asks again every few seconds. Yes = the card is held for this render until finish or cancel.
+    400 when the disk has no room for it (SEC L7: a 4K render can be GBs of parts plus the MP4)."""
+    meta, _ = _song_folder(b.entry_id)
+    if not meta.get("lyric_timing"):
+        raise HTTPException(400, "This song's lyrics are not timed yet (⋯ › Time the lyrics).")
+    try:
+        lyric_video.check_space(library.root, b.mb)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return card_hold.ask(b.entry_id, meta.get("title") or "Song")
+
+
+def _all_looks():
+    return looks_mod.load_all(looks_mod.folders(library.root), own=looks_mod.own_folder(library.root))
+
+
+@app.get("/api/lyricvideo/looks")
+def lyricvideo_looks():
+    """L5: every look that passed the check (app/looks.py), its shaders inlined, and the ones that did not, with why.
+    Read again on every call: a maker can change a look and see it without restarting the studio. L8: with your own
+    looks (library/_looks), marked "own"."""
+    return _all_looks()
+
+
+@app.post("/api/lyricvideo/looks/import")
+def lyricvideo_look_import(replace: bool = False, file: UploadFile = File(...)):
+    """L8: "Add a look…": a look from a zip, checked like every look, into library/_looks. 409: your own look with the
+    same name is there already (the page asks, then sends replace=true)."""
+    tmp = None
+    try:
+        tmp = _save_upload(file, ".zip")
+        look = looks_mod.import_zip(tmp, library.root, replace=replace)
+    except looks_mod.LookExists as e:
+        raise HTTPException(409, str(e))
+    except (looks_mod.LookError, ValueError) as e:
+        raise HTTPException(400, str(e))
+    finally:
+        if tmp and os.path.exists(tmp):
+            os.remove(tmp)
+    return {"look": {"key": look["key"], "name": look["name"]}, **_all_looks()}
+
+
+@app.delete("/api/lyricvideo/looks/{key}")
+def lyricvideo_look_remove(key: str):
+    """L8: remove one of your own looks (the studio's own cannot be removed)."""
+    try:
+        looks_mod.remove(library.root, key)
+    except (looks_mod.LookError, FileNotFoundError):
+        raise HTTPException(404, "That is not one of your own looks.")
+    return _all_looks()
+
+
+@app.get("/api/lyricvideo/looks/{key}/zip")
+def lyricvideo_look_zip(key: str):
+    """L8: a look as a zip, to share it (any look, the studio's own too: a maker can start from one)."""
+    try:
+        data = looks_mod.export_zip(key, library.root)
+    except FileNotFoundError:
+        raise HTTPException(404, "There is no look with that name.")
+    return Response(data, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{key}.zip"'})
+
+
+LOST_CARD = "This render lost the graphics card: the page did not report for a while. Render again."
+SONG_GONE = "That song is not there any more."
+
+
+def _song_gone(render_id: str, entry_id: str) -> None:
+    """CODE 2.4: the song was deleted during its render. Stop now (404), not after minutes of coding and GBs of
+    parts: the card is free again and what came in is thrown away."""
+    if not _exists(entry_id):
+        card_hold.cancel(render_id)
+        raise HTTPException(404, SONG_GONE)
+
+
+@app.post("/api/video/{render_id}/beat")
+def video_beat(render_id: str):
+    try:
+        entry_id = card_hold.beat(render_id)
+    except KeyError:
+        raise HTTPException(404, LOST_CARD)
+    _song_gone(render_id, entry_id)
+    return {"ok": True}
+
+
+@app.post("/api/video/{render_id}/part")
+async def video_part(render_id: str, n: int, request: HttpRequest):
+    """Part n of the video as raw H.264, in order, while it is being made (8 MB at a time)."""
+    from starlette.concurrency import run_in_threadpool
+    try:
+        size = int(request.headers.get("content-length") or 0)
+    except ValueError:
+        size = 0
+    if size > lyric_video.MAX_PART:  # SEC L7: refused before the body is read into memory (the Guard allows 4 GB)
+        raise HTTPException(413, "A part of the video was too large.")
+    try:
+        entry_id = card_hold.entry_of(render_id)
+    except KeyError:
+        raise HTTPException(404, LOST_CARD)
+    await run_in_threadpool(_song_gone, render_id, entry_id)
+    data = await request.body()
+    try:
+        received = await run_in_threadpool(card_hold.add_part, render_id, n, data)
+    except KeyError:
+        raise HTTPException(404, LOST_CARD)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"received": received}
+
+
+class VideoFinishBody(BaseModel):
+    look: str = Field(..., max_length=40)
+    format: str = Field(..., max_length=8)
+    resolution: str = Field(..., max_length=8)
+    fps: int
+    frames: int = Field(..., gt=0)
+
+
+@app.post("/api/video/{render_id}/finish")
+def video_finish(render_id: str, b: VideoFinishBody):
+    """The last frame is in: the card is free, ffmpeg puts the song's sound under the video, the MP4 goes next to the
+    song (a video of the same look, format and resolution is replaced)."""
+    if b.fps not in lyric_video.FPS:
+        raise HTTPException(400, "Unknown frame rate.")
+    try:
+        name = lyric_video.video_name(b.look, b.format, b.resolution)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    try:
+        entry_id, h264 = card_hold.finish(render_id)
+    except KeyError:
+        raise HTTPException(404, LOST_CARD)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    try:
+        meta, folder = _song_folder(entry_id)
+        seconds = min(b.frames / b.fps, float(meta.get("duration") or b.frames / b.fps))
+        saved = os.path.basename(lyric_video.mux(libmod._ffmpeg(), h264, library.audio_path(entry_id),
+                                                 os.path.join(folder, name), b.fps, seconds))
+    finally:
+        try:
+            os.remove(h264)
+        except OSError:
+            pass
+    vids = _remember_videos(entry_id, folder)
+    out = {"video": next(v for v in vids if v["file"] == saved), "videos": vids}
+    if saved != name:  # CODE 2.2: the old one could not be replaced; the new one is kept next to it
+        out["note"] = "The old video was open somewhere, so this one is saved next to it."
+    return out
+
+
+@app.post("/api/video/{render_id}/cancel")
+def video_cancel(render_id: str):
+    """Stopped, or the page failed: what came in is thrown away and the card is free."""
+    card_hold.cancel(render_id)
+    return {"ok": True}
+
+
+@app.get("/api/video/state")
+def video_state():
+    """The render that holds the card now (or none), for the tabs."""
+    r = card_hold.busy()
+    return {"render": {k: r[k] for k in ("entry", "title", "bytes")} if r else None}
+
+
+def _video_path(entry_id: str, name: str) -> tuple:
+    if not lyric_video.VIDEO_RE.match(name):
+        raise HTTPException(404, "not found")
+    meta, folder = _song_folder(entry_id)
+    path = os.path.join(folder, name)
+    if not os.path.isfile(path):
+        raise HTTPException(404, "That video is not there any more.")
+    return meta, folder, path
+
+
+@app.get("/api/library/{entry_id}/video/{name}")
+def library_video(entry_id: str, name: str, dl: bool = False):
+    meta, _, path = _video_path(entry_id, name)
+    if not dl:
+        return FileResponse(path, media_type="video/mp4")
+    v = lyric_video.VIDEO_RE.match(name)
+    extra = f" (lyric video, {v.group(2)} {v.group(3)}{', ' + v.group(4) if v.group(4) else ''})"
+    return FileResponse(path, media_type="video/mp4", filename=f"{_file_name(meta, extra)}.mp4")
+
+
+@app.delete("/api/library/{entry_id}/video/{name}")
+def library_video_delete(entry_id: str, name: str):
+    _, folder, path = _video_path(entry_id, name)
+    try:
+        os.remove(path)
+    except PermissionError:
+        raise HTTPException(409, "This video is still playing somewhere. Stop it and delete again.")
+    return {"videos": _remember_videos(entry_id, folder)}
+
+
 # ------------------------------------------------------------------ M7: audio tools (measure, trim, fade, loudness)
 class EditBody(BaseModel):
     """An edit of a song: the part to keep, fades and (optional) a loudness to bring it to."""
@@ -1136,7 +1589,7 @@ def library_render(entry_id: str, b: EditBody):
 
 @app.get("/api/render/{name}")
 def render_file(name: str, dl: Optional[str] = None):
-    if not re.match(r"^[0-9a-f]{16}\.(wav|flac|mp3)$", name):
+    if not re.fullmatch(r"[0-9a-f]{16}\.(wav|flac|mp3)", name):
         raise HTTPException(404, "not found")
     path = os.path.join(library.renders, name)
     if not os.path.isfile(path):
@@ -1647,6 +2100,9 @@ def main():
         print(f"[music-lab] removed {cleaned['folders']} leftover job folder(s), "
               f"{cleaned['bytes'] / 1e6:.0f} MB", flush=True)
     audiotools.prune(library.renders, keep=0)  # M7: edits that were only listened to do not outlive a restart
+    card_hold.clean()  # L3: parts of lyric videos whose render never finished
+    looks_mod.clean_imports(library.root)  # SEC L9: "Add a look…" that stopped half-way (library/_looks/.import-*)
+    storage.clean_uploads(library.root)  # SEC L9: uploads whose request never finished (_upload_*)
     runner.restore()  # only now: this is the one studio on this port (CODE 9), and the leftovers are gone
     threading.Thread(target=_load_models, name="ace-load", daemon=True).start()
     print(f"{NAME}: {url}", flush=True)

@@ -23,10 +23,10 @@ from typing import Optional
 import numpy as np
 import soundfile as sf
 
-from . import fileutil, storage
+from . import fileutil, lyric_timing, storage
 
 PEAK_BINS = 600
-_ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-[0-9]{2}$")
+_ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-[0-9]{2}\Z")  # \Z: "$" also lets "…-00\n" through (SEC L3)
 
 # Limits for audio that comes in from outside (final review B2, 19 Dec 2026). Before, a few KB of FLAC holding 24 hours
 # of silence was decoded whole for its waveform (about 33 GB of memory). Longer files are refused, never cut.
@@ -157,6 +157,7 @@ class Library:
             os.makedirs(d, exist_ok=True)
         self._lock = threading.Lock()
         self._song_locks = {}  # entry id -> Lock: one MP3 copy is made at a time per song (B6)
+        self._words_locks = {}  # entry id -> Lock: one change of the lyric timing at a time (L2)
 
     def _song_lock(self, entry_id: str) -> threading.Lock:
         with self._lock:
@@ -275,6 +276,57 @@ class Library:
                 meta.pop(key)
                 self._write_meta(entry_id, meta)
         return meta
+
+    # ---------------------------------------------------------------- lyric timing (LRC module L1)
+    def save_words(self, entry_id: str, doc: dict) -> dict:
+        """When every word is sung, next to the song (words.json). meta.json only gets the counts ("lyric_timing"),
+        so the library list stays small. KeyError when the song is gone."""
+        folder = self.path(entry_id)
+        with self._words_lock(entry_id):
+            lyric_timing.save(folder, doc)
+            return self.remember(entry_id, "lyric_timing", lyric_timing.summary(doc))
+
+    def words(self, entry_id: str) -> Optional[dict]:
+        """The lyric timing of a song, None = not timed (yet). KeyError when the song is gone."""
+        return lyric_timing.load(self.path(entry_id))
+
+    def _words_lock(self, entry_id: str) -> threading.Lock:
+        """One change of a song's timing at a time (L2: the editor saves by itself while a timing job may finish)."""
+        with self._lock:
+            return self._words_locks.setdefault(entry_id, threading.Lock())
+
+    def edit_words(self, entry_id: str, times: list, show_early: Optional[float] = None, placed=None,
+                   made: Optional[str] = None) -> dict:
+        """L2: the editor's times (lyric_timing.apply_times) into words.json; words.auto.json stays as the model made it.
+        placed: all the lines a person moved or tapped (None = leave as they are). made: the "made" of the timing the
+        editor opened (None = not checked). Returns the new timing. KeyError: song gone; LookupError: not timed;
+        lyric_timing.TimedAgain: timed again since the editor opened it; ValueError: the edit does not fit."""
+        folder = self.path(entry_id)
+        with self._words_lock(entry_id):
+            doc = lyric_timing.load(folder)
+            if doc is None:
+                raise LookupError(entry_id)
+            if made is not None and doc.get("made", "") != made:  # CODE 1.2: never old times over a new timing
+                raise lyric_timing.TimedAgain(entry_id)
+            new = lyric_timing.apply_times(doc, times, show_early, placed)
+            lyric_timing.save_edit(folder, new)
+            self.remember(entry_id, "lyric_timing", lyric_timing.summary(new))
+        return new
+
+    def reset_words(self, entry_id: str) -> dict:
+        """L2 "Back to the model's timing": words.auto.json becomes words.json again ("Show words early" is kept).
+        KeyError: song gone; LookupError: there is no timing of the model."""
+        folder = self.path(entry_id)
+        with self._words_lock(entry_id):
+            auto = lyric_timing.load_auto(folder)
+            if auto is None:
+                raise LookupError(entry_id)
+            now = lyric_timing.load(folder) or {}
+            if "show_early" in now:
+                auto["show_early"] = now["show_early"]
+            lyric_timing.save_edit(folder, auto)
+            self.remember(entry_id, "lyric_timing", lyric_timing.summary(auto))
+        return auto
 
     def add_edit(self, entry_id: str, rendered_flac: str, report: dict) -> dict:
         """An edited copy (trim, fades, loudness) as a song of its own. It keeps the words, style and tags of the
@@ -589,7 +641,7 @@ class Library:
         return meta
 
     def source(self, source_id: str) -> dict:
-        if not re.match(r"^[0-9a-f]{16}$", source_id or ""):
+        if not re.fullmatch(r"[0-9a-f]{16}", source_id or ""):
             raise KeyError(source_id)
         with open(os.path.join(self.sources, source_id + ".json"), encoding="utf-8") as f:
             return json.load(f)

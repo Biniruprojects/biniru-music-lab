@@ -20,7 +20,7 @@ from typing import Optional
 
 import soundfile as sf
 
-from . import bench, fileutil
+from . import bench, fileutil, lyric_timing
 from .backends import all_backends
 from .backends.ace import friendly_stage  # noqa: F401  (moved to the ACE backend; tests still import it here)
 from .library import Library, title_from_style
@@ -33,7 +33,9 @@ SEGMENT_OF = {"Detecting the language": "lang", "Planning the song": "plan", "Wr
               # YuE2 (app/cover.py): SheetSage2 reads on the CPU, YuE2 renders on the GPU (covers and new songs)
               "Reading the melody": "read", "Freeing the graphics card": "cover", "Loading YuE2": "cover",
               "Writing the cover": "cover", "Writing the song": "cover", "Synthesizing": "cover",
-              "Decoding the cover": "cover", "Decoding the song": "cover"}
+              "Decoding the cover": "cover", "Decoding the song": "cover",
+              # LRC module L1: the lyric timing, while a song is made and as a job of its own (engine.time_song)
+              "Timing the lyrics": "timing", "Listening to the song": "timing", "Reading the lyrics": "timing"}
 
 # Seconds per audio second per version, per model profile ("<profile>:<step>"), plus fixed seconds for planning and
 # for switching models. Starting values from proef 5 (5 Dec, after the offload fix); they correct themselves.
@@ -54,6 +56,11 @@ DEFAULT_RATES = {
     "yue2:create": 1.0,
     # YuE2 decides the length itself from the lyrics. 16 Dec: 8 sung lines -> 104 s (intro and outro included).
     "yue2:line_s": 13.0,
+    # Lyric timing (LRC module L1), measured 21 Dec on Standard (tests/e2e_timing.py). While making: 3.5 s for 2
+    # versions of 50 s. Afterwards ("Time the lyrics": the audio encoder reads the song, a song of one step gives the
+    # conditioning, then the timing): 12-21 s for songs of 45-75 s. XL not measured yet; they correct themselves.
+    "standard:timing": 0.04, "xl:timing": 0.04, "xl_best:timing": 0.04,
+    "standard:timing_after": 0.3, "xl:timing_after": 0.3, "xl_best:timing_after": 0.3,
 }
 
 
@@ -85,12 +92,22 @@ MAX_ATTEMPTS = 2
 SHOW_DONE_SECONDS = 10.0  # a finished job without a note stays in /api/queue this long, so the page sees it finish
 
 
+class AskFirst(Exception):
+    """The person has to be asked first (the server answers 409 with this message)."""
+
+
+def song_of(req, kind: str) -> Optional[str]:
+    """The library song a job works on: a timing job's song ("Time the lyrics"), None for the others."""
+    return getattr(req, "entry_id", None) if kind == "timing" else None
+
+
 @dataclass
 class Job:
     id: str
     kind: str
     state: str = "queued"          # queued, running, done, error, stopped
     title: str = ""                # what the job makes, for the queue on the page
+    song: Optional[str] = None     # the song it works on (a timing job): its lyric video tab shows the progress
     stop: threading.Event = field(default_factory=threading.Event, repr=False)
     attempts: int = 0              # times it was started (kept in the queue file across restarts)
     dismissed: bool = False        # closed on the page
@@ -153,7 +170,7 @@ class Job:
         progress, left = self.estimate()
         now = time.time()
         stopping = self.state == "running" and self.stop.is_set()
-        return {"id": self.id, "kind": self.kind, "state": self.state, "title": self.title,
+        return {"id": self.id, "kind": self.kind, "state": self.state, "title": self.title, "song": self.song,
                 "progress": round(progress, 3), "stage": "Stopping…" if stopping else self.stage,
                 "stopping": stopping, "entries": list(self.entries), "error": self.error, "note": self.note,
                 "elapsed": round((self.finished or now) - (self.started or now), 1) if self.started else 0.0,
@@ -181,6 +198,7 @@ class JobRunner:
         self._lock = threading.RLock()
         self.loading_error = ""
         self.startup_done = False  # set by the server when the first load at start-up has finished (or failed)
+        self.card_hold = None  # L3: app/lyric_video.CardHold, set by the server (None = nothing else uses the card)
         self.scores_root = os.path.join(library.root, "_scores")  # read songs (cover.read_song), one folder each
         self.backends = backends if backends is not None else all_backends(engine, self.scores_root)
         self._types = {t.__name__: t for b in self.backends for t in b.request_types}
@@ -205,7 +223,8 @@ class JobRunner:
         if self.stamp is not None and "project" not in meta:
             meta = dict(meta, **self.stamp())
         title = meta.get("title") or title_from_style(meta.get("style", ""), meta.get("mode", kind))
-        job = Job(id=job_id or uuid.uuid4().hex[:12], kind=kind, title=title, attempts=attempts)
+        job = Job(id=job_id or uuid.uuid4().hex[:12], kind=kind, title=title, attempts=attempts,
+                  song=song_of(req, kind))
         with self._lock:
             self.jobs[job.id] = job
             self._work[job.id] = (req, meta)
@@ -250,16 +269,30 @@ class JobRunner:
                 job.stop.set()
         return job
 
-    def retry(self, job_id: str) -> Job:
-        """The same request again, as a new job at the back of the line."""
+    def retry(self, job_id: str, replace_edited: bool = False) -> Job:
+        """The same request again, as a new job at the back of the line. CODE 3.5: "Time the lyrics" again would replace
+        timing that was changed by hand since, without the question "Time the lyrics" asks: AskFirst (409, the same
+        words), unless the person agreed then or agrees now (replace_edited)."""
         job = self.jobs.get(job_id)
         if job is None or job_id not in self._work:
             raise KeyError(job_id)
         if job.state not in ("error", "stopped"):
             raise ValueError("Only a failed or stopped job can be tried again.")
-        job.dismissed = True
         req, meta = self._work[job_id]
+        if hasattr(req, "replace_edited"):
+            if replace_edited:
+                req = dataclasses.replace(req, replace_edited=True)
+            elif not req.replace_edited and self._edited(req.entry_id):
+                raise AskFirst(lyric_timing.EDITED_BY_HAND)
+        job.dismissed = True
         return self.submit(req, meta)
+
+    def _edited(self, entry_id: str) -> bool:
+        """The song's timing was changed by hand (False when the song is gone: the job then says so itself)."""
+        try:
+            return bool((self.library.get(entry_id).get("lyric_timing") or {}).get("edited"))
+        except (KeyError, OSError, ValueError):
+            return False
 
     def dismiss(self, job_id: str) -> None:
         job = self.jobs.get(job_id)
@@ -309,7 +342,7 @@ class JobRunner:
                 kind = self.backend_for(req).kind(req)
                 title = meta.get("title") or title_from_style(meta.get("style", ""), meta.get("mode", kind))
                 job = Job(id=row["id"], kind=kind, title=title, attempts=attempts, state="error",
-                          finished=time.time(),
+                          finished=time.time(), song=song_of(req, kind),
                           error="This job was running when the studio closed, twice in a row. It may be what "
                                 "made the studio stop, so it did not start again by itself. Press Retry to try once more.")
                 self.jobs[job.id] = job
@@ -360,17 +393,28 @@ class JobRunner:
         while not self.startup_done and job.state == "queued":
             job.stage = "Loading models (first time takes a minute)"
             time.sleep(0.5)
-        with self._lock:
-            if job.state != "queued":  # taken out of the line during that wait
-                return
-            if self.loading_error and backend.needs_startup(req):  # YuE2 does not need the ACE models
-                job.state, job.error, job.finished = "error", f"Models did not load: {self.loading_error}", time.time()
-                self._save_queue()
-                return
-            job.plan = self._plan(req)
-            job.state, job.started = "running", time.time()
-            job.attempts += 1
-            self._save_queue()  # running jobs stay in the file: after a restart they run again
+        # LRC module L3: a lyric video renders on the card from the page, outside this line. The job waits until it is
+        # done; the check and the start share the lock with CardHold.ask, so the two never start together. CODE 3.4: it
+        # also waits while a render that was told to wait keeps asking, so the render gets the card next (not only when
+        # the whole line is empty). A job that runs already is never stopped for it.
+        while True:
+            with self._lock:
+                if job.state != "queued":  # taken out of the line during that wait
+                    return
+                video = (self.card_hold.busy() or self.card_hold.reserved()) if self.card_hold is not None else None
+                if not video:
+                    if self.loading_error and backend.needs_startup(req):  # YuE2 does not need the ACE models
+                        job.state, job.error, job.finished = ("error", f"Models did not load: {self.loading_error}",
+                                                              time.time())
+                        self._save_queue()
+                        return
+                    job.plan = self._plan(req)
+                    job.state, job.started = "running", time.time()
+                    job.attempts += 1
+                    self._save_queue()  # running jobs stay in the file: after a restart they run again
+                    break
+            job.stage = f"Waiting for the lyric video of “{video['title']}”"
+            time.sleep(0.5)
         tmp = tempfile.mkdtemp(prefix="ace_job_", dir=self.library.root)
         if self.monitor is not None:
             self.monitor.job_start(job.id)
@@ -381,6 +425,8 @@ class JobRunner:
             hw = self.monitor.job_end() if self.monitor is not None else {}
             if job.stop.is_set():  # stopped while the last step finished: nothing is kept
                 raise Stopped()
+            if job.result.get("timed"):  # LRC module L1: "Time the lyrics" keeps its words next to the song
+                self._save_timing(job)
             if items and meta.get("benchmark"):  # M8b: measured, not kept (the files go with tmp)
                 produced = self._measure_only(job, items)
             elif items:
@@ -447,9 +493,28 @@ class JobRunner:
         job.enter("Saving")
         produced = 0.0
         for i, (path, extra) in enumerate(items, 1):
+            extra = dict(extra)
+            words = extra.pop("words", None)  # LRC module L1: its own file next to the song, not in meta.json
             entry = self.library.add(path, dict(meta, batch=job.id, version=i, **extra))
             job.entries.append(entry["id"])
             produced += entry["duration"]
+            if words:
+                try:
+                    self.library.save_words(entry["id"], words)
+                except Exception:  # noqa: BLE001  the song is kept; "Time the lyrics" can make it again
+                    traceback.print_exc()
         job.versions_made = len(items)
         job.close()
         return produced
+
+    def _save_timing(self, job: Job) -> None:
+        """A finished "Time the lyrics": the words go next to their song, the job keeps only the counts (the page
+        polls the job, the whole timing does not need to travel with every poll)."""
+        entry_id, doc = job.result["timed"], job.result.pop("words", None)
+        if not doc:
+            raise RuntimeError("The timing came out empty.")
+        try:
+            meta = self.library.save_words(entry_id, doc)
+        except KeyError:
+            raise RuntimeError("That song is not in the library any more (deleted while its lyrics were being timed).")
+        job.result = dict(meta.get("lyric_timing") or {}, timed=entry_id)

@@ -23,6 +23,23 @@ It was made on and for an **AMD graphics card on Windows (ROCm)**, where most mu
 - **Library**: play, compare up to four songs at once, stars and favorites, playlists, projects with notes,
   export and import. Every song keeps its recipe (every setting), so you can make it again.
 - **Audio tools**: trim, fade, loudness to -14 LUFS, export as WAV, FLAC or MP3.
+- **Timed lyrics**: when every word is sung, read from the music model itself. New ACE-Step songs get it while they
+  are made; any other song with lyrics through ⋯ › Time the lyrics. Download as LRC (per line or per word, for
+  karaoke) or as SRT subtitles. The timing is close, not perfect: a word can be a little early or late. Put it right
+  in ⋯ › Edit the lyric timing: drag a word, move it with the arrow keys, or tap along while the song plays.
+- **Lyric videos**: ⋯ › Make a lyric video… (or Download ▾) opens the song in a tab of its own (the library stays one
+  click away, and several videos can stay open). Preview, the timing editor, font, format (16:9, 9:16 for TikTok and
+  Shorts with their buttons kept free, 1:1) and 1080p or 4K. Make the video draws and codes it on your graphics card in the page
+  itself and puts the song's sound under it: an MP4 next to the song. Everything saves by itself; after a restart the
+  same tabs open again. Looks: **Plain**, **Kinetic Type** (the letters are the design: rows as wide as the picture,
+  words that slam in and stretch on long notes, the chorus turned inside out), **Particle Words** (every line forms
+  out of 60,000 particles and bursts away, a ring of sparks follows the voice), **Neon Grid** (synthwave: chrome letters,
+  a banded sun, a grid that runs at you), **Tunnel Flight** (the words fly at you through a tunnel of light; the speed
+  follows the music and a drop goes to light speed) and **Liquid Dream** (a psychedelic liquid the words break through
+  when they are sung). A look is a folder with a JSON file and a few GLSL shaders, never code that runs in the page:
+  see [docs/LOOK-FORMAT.md](docs/LOOK-FORMAT.md) to make your own, or press **Make a look with AI…** for a ready
+  prompt for Claude, ChatGPT or another assistant. Share any look as a zip, and add one someone shared with **Add a
+  look…** (it is checked first).
 - **Models and sounds**: download models from the page. Find LoRA "sounds" for ACE-Step 1.5 on HuggingFace, with
   their licence shown before you download (LoRAs made for ComfyUI are converted).
 - **Graphics card panel**: load, temperature, power and video memory per program, live. A benchmark with a score
@@ -38,7 +55,8 @@ cannot use it either: it only takes requests from its own page. No accounts, no 
 It only goes on the internet when you click for it:
 
 - downloading a model or a sound, or searching for sounds: huggingface.co;
-- **Find lyrics** (Cover): lrclib.net, sending only the artist and the title.
+- **Find lyrics** (Cover) and **Find on LRCLIB** (Time the lyrics): lrclib.net, sending only the artist and the
+  title.
 
 ## What you need
 
@@ -176,6 +194,7 @@ Environment variables override `settings.json`: `MUSICLAB_ACE_ROOT`, `MUSICLAB_Y
 ## Credits
 
 ACE-Step 1.5 by ACE Studio and StepFun. YuE2, SheetSage2 and MERT by the Multimodal Art Projection team (m-a-p).
-Lyrics search by [lrclib.net](https://lrclib.net). Audio conversion by [FFmpeg](https://ffmpeg.org).
+Lyrics search by [lrclib.net](https://lrclib.net). Audio conversion by [FFmpeg](https://ffmpeg.org). Lyric video
+fonts: Anton, Montserrat, Nunito and Playfair Display (SIL Open Font License, see THIRD-PARTY-NOTICES.md).
 
 Made by Biniru Projects · [musiclab.biniruprojects.com](https://musiclab.biniruprojects.com)

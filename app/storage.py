@@ -26,7 +26,7 @@ from . import fileutil
 DELETED_MARK = "_deleted"   # in a trash folder: when it was deleted (folders from before 17 Dec have none)
 HASHES = "_hashes.json"     # id -> [size, mtime_ns, sha1] of audio.flac, so a file is only read again when it changed
 _SOURCE_ID = re.compile(r"^([0-9a-f]{16})\.json$")
-_SAFE = re.compile(r"^[\w.-]+$")
+_SAFE = re.compile(r"^[\w.-]+\Z")  # \Z: "$" also lets a final line break through (SEC L3)
 
 
 def folder_size(path: str) -> int:
@@ -77,6 +77,26 @@ def clean_leftovers(lib, scores_root: str) -> dict:
                 if not os.path.exists(path):
                     gone, freed = gone + 1, freed + size
     return {"folders": gone, "bytes": freed}
+
+
+def clean_uploads(root: str) -> int:
+    """Uploads of requests that never finished (the studio stopped in the middle of adding a look, a project or a
+    song, SEC L9). Every upload is a temp file _upload_* in the library folder that its own request removes, so at the
+    start none is in use. Call only from the one studio that starts. Returns how many were removed."""
+    gone = 0
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return 0
+    for name in names:
+        path = os.path.join(root, name)
+        if name.startswith("_upload_") and os.path.isfile(path):
+            try:
+                os.remove(path)
+                gone += 1
+            except OSError:
+                pass  # held open by a virus scanner: the next start removes it
+    return gone
 
 
 # ---------------------------------------------------------------- trash

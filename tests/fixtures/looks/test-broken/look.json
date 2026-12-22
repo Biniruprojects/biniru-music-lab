@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "Test Broken",
+  "author": "Biniru Projects (tests)",
+  "license": "MIT",
+  "version": "0.1",
+  "note": "A test look whose shader passes the check but does not compile.",
+  "palettes": { "verse": ["#000000", "#202020", "#ffffff", "#ff0000"] },
+  "layers": [
+    { "type": "background", "shader": "background.glsl" },
+    { "type": "typography" }
+  ]
+}
