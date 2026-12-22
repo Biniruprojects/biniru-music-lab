@@ -25,6 +25,7 @@ import shutil
 import struct
 import tempfile
 import unicodedata
+import uuid
 import zipfile
 import zlib
 from typing import Optional
@@ -506,27 +507,49 @@ def import_zip(path: str, library_root: str, replace: bool = False) -> dict:
         if _same(look["name"]) in studio_names():  # SEC L6: "Plain" by someone else, next to the real one
             raise LookError("That name belongs to a look of the studio: give your look another name.")
         target = os.path.join(own, key)
+        aside = None
         if os.path.exists(target):
             if not replace:
                 raise LookExists(f"You already have the look “{_name_of(target, key)}”.")
             try:
-                shutil.rmtree(target)
+                aside = _set_aside(target)
             except OSError:
-                raise LookError("Your look could not be replaced: one of its files is open somewhere. Close it and "
-                                "try again.")
+                raise LookBusy("Your look could not be replaced: one of its files is open somewhere. Close it and "
+                               "try again. Nothing was changed.")
         try:
             os.replace(folder, target)
         except OSError as e:
+            if aside:  # the old look goes back where it was
+                try:
+                    os.replace(aside, target)
+                except OSError:
+                    pass  # it stays aside; clean_imports puts it back at the next start
             raise LookError(f"The look could not be put in place ({e.strerror or e.__class__.__name__}).")
+        if aside:
+            shutil.rmtree(aside, ignore_errors=True)  # what is left (a file open) goes at the next start
         look["own"] = True
         return look
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+class LookBusy(LookError):
+    """A file of the look is open somewhere (Windows will not rename or delete it): nothing was changed."""
+
+
+def _set_aside(folder: str) -> str:
+    """Rename a look's folder out of the way (.old-<key>-…, hidden from the list), in one step: all or nothing. Review
+    22 Dec (1.1.1): replacing and removing deleted the old folder first, so a file that was open left a look half
+    deleted, and a failed move lost it. On Windows a folder with an open file in it cannot be renamed: nothing changes."""
+    aside = os.path.join(os.path.dirname(folder), f".old-{os.path.basename(folder)}-{uuid.uuid4().hex[:8]}")
+    os.replace(folder, aside)
+    return aside
+
+
 def clean_imports(library_root: str) -> int:
-    """At the start: imports that never finished (the studio stopped in the middle of "Add a look…", SEC L9). Their
-    folders start with a dot, so the list never shows them. Returns how many were removed."""
+    """At the start: imports that never finished (the studio stopped in the middle of "Add a look…", SEC L9), and old
+    looks set aside (.old-…) that could not be deleted then. Their folders start with a dot, so the list never shows
+    them. An old look whose place is empty (the new one never arrived) goes back. Returns how many were removed."""
     own = own_folder(library_root)
     try:
         names = os.listdir(own)
@@ -535,20 +558,36 @@ def clean_imports(library_root: str) -> int:
     gone = 0
     for name in names:
         path = os.path.join(own, name)
-        if name.startswith(".import-") and os.path.isdir(path):
+        if not os.path.isdir(path):
+            continue
+        if name.startswith(".old-"):
+            key = name[len(".old-"):].rsplit("-", 1)[0]
+            home = os.path.join(own, key)
+            if KEY_RE.match(key) and not os.path.exists(home) and os.path.isfile(os.path.join(path, "look.json")):
+                try:
+                    os.replace(path, home)
+                    continue
+                except OSError:
+                    pass
+        if name.startswith((".import-", ".old-")):
             shutil.rmtree(path, ignore_errors=True)
             gone += not os.path.exists(path)
     return gone
 
 
 def remove(library_root: str, key: str) -> None:
-    """Remove one of your own looks (the studio's own cannot be removed)."""
+    """Remove one of your own looks (the studio's own cannot be removed): first set aside in one step, then deleted, so
+    a file that is open leaves the look whole (LookBusy) instead of half deleted."""
     if not KEY_RE.match(key or ""):
         raise LookError("That is not a look.")
     folder = os.path.join(own_folder(library_root), key)
     if not os.path.isdir(folder):
         raise FileNotFoundError(key)
-    shutil.rmtree(folder)
+    try:
+        aside = _set_aside(folder)
+    except OSError:
+        raise LookBusy("The look could not be removed: one of its files is open somewhere. Close it and try again.")
+    shutil.rmtree(aside, ignore_errors=True)  # what is left (a file open) goes at the next start
 
 
 def export_zip(key: str, library_root: Optional[str] = None) -> bytes:

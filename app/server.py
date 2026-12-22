@@ -1354,6 +1354,7 @@ def video_ask(b: VideoAskBody):
     if not meta.get("lyric_timing"):
         raise HTTPException(400, "This song's lyrics are not timed yet (⋯ › Time the lyrics).")
     try:
+        lyric_video.check_size(b.mb)  # 1.1.1: too large for one file → refused now, not after minutes of rendering
         lyric_video.check_space(library.root, b.mb)
     except ValueError as e:
         raise HTTPException(400, str(e))
@@ -1395,6 +1396,8 @@ def lyricvideo_look_remove(key: str):
     """L8: remove one of your own looks (the studio's own cannot be removed)."""
     try:
         looks_mod.remove(library.root, key)
+    except looks_mod.LookBusy as e:  # a file of it is open: nothing was changed (1.1.1)
+        raise HTTPException(409, str(e))
     except (looks_mod.LookError, FileNotFoundError):
         raise HTTPException(404, "That is not one of your own looks.")
     return _all_looks()

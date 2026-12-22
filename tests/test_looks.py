@@ -530,6 +530,76 @@ class RouteTest(unittest.TestCase):
         self.assertNotIn("route-glow", [lk["key"] for lk in c.get("/api/lyricvideo/looks").json()["looks"]])
 
 
+class VervangTest(unittest.TestCase):
+    """1.1.1 (review van buiten, 22 dec): vervangen en verwijderen wisten de oude map eerst. Een bestand dat open stond
+    liet een half gewiste look achter, een mislukte verplaatsing verloor hem. Nu: eerst opzij (één stap), dan pas weg."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="ace_looks_111_")
+        self.lib = os.path.join(self.tmp, "library")
+        os.makedirs(self.lib)
+        self.own = os.path.join(self.lib, "_looks")
+        good = json.dumps(dict(GOOD, name="My Glow"))
+        self.new = {"my-glow/look.json": good, "my-glow/bg.glsl": BG}
+        looks.import_zip(self.zipped({**self.new, "my-glow/LICENSE.txt": "MIT"}, "oud.zip"), self.lib)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    zipped = RouteTest.zipped
+
+    def heel(self):  # de oude look staat er nog helemaal (met zijn LICENSE) en er ligt niets opzij
+        names = sorted(os.listdir(self.own))
+        return names == ["my-glow"] and sorted(os.listdir(os.path.join(self.own, "my-glow"))) == [
+            "bg.glsl", "license.txt", "look.json"]  # names are installed in lower case
+
+    def test_nieuwe_kan_niet_op_zijn_plaats_oude_blijft(self):
+        from unittest import mock
+        real = os.replace
+
+        def fail_new(src, dst):  # de nieuwe look (uit .import-…) verplaatsen mislukt
+            if ".import-" in src:
+                raise OSError(13, "Access is denied")
+            return real(src, dst)
+        with mock.patch.object(looks.os, "replace", side_effect=fail_new):
+            with self.assertRaises(looks.LookError) as cm:
+                looks.import_zip(self.zipped(self.new, "nieuw.zip"), self.lib, replace=True)
+        self.assertIn("could not be put in place", str(cm.exception))
+        self.assertTrue(self.heel(), os.listdir(self.own))
+
+    def test_bestand_open_niets_veranderd(self):
+        from unittest import mock
+        real = os.replace
+
+        def locked(src, dst):  # Windows: een map met een open bestand erin kan niet hernoemd worden
+            if os.path.basename(src) == "my-glow" and ".old-" in dst:
+                raise PermissionError(32, "The process cannot access the file")
+            return real(src, dst)
+        with mock.patch.object(looks.os, "replace", side_effect=locked):
+            with self.assertRaises(looks.LookBusy) as cm:
+                looks.import_zip(self.zipped(self.new, "nieuw.zip"), self.lib, replace=True)
+            self.assertIn("Nothing was changed", str(cm.exception))
+            self.assertTrue(self.heel())
+            with self.assertRaises(looks.LookBusy):
+                looks.remove(self.lib, "my-glow")
+        self.assertTrue(self.heel())
+
+    def test_vervangen_en_verwijderen_lukken_zonder_resten(self):
+        looks.import_zip(self.zipped(self.new, "nieuw.zip"), self.lib, replace=True)
+        self.assertEqual(os.listdir(self.own), ["my-glow"])  # geen .old-… en geen .import-…
+        self.assertEqual(sorted(os.listdir(os.path.join(self.own, "my-glow"))), ["bg.glsl", "look.json"])
+        looks.remove(self.lib, "my-glow")
+        self.assertEqual(os.listdir(self.own), [])
+
+    def test_bij_de_start_terugzetten_of_opruimen(self):
+        # de nieuwe kwam nooit aan: de oude gaat terug op zijn plaats
+        os.replace(os.path.join(self.own, "my-glow"), os.path.join(self.own, ".old-my-glow-1a2b3c4d"))
+        # en een oude naast een look die er wel staat: die mag weg
+        os.makedirs(os.path.join(self.own, ".old-my-glow-99887766"))
+        self.assertEqual(looks.clean_imports(self.lib), 1)
+        self.assertTrue(self.heel(), os.listdir(self.own))
+
+
 def io_bytes(data):
     import io
     return io.BytesIO(data)

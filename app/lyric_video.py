@@ -41,7 +41,9 @@ MAX_POSITION = 60 * 60
 HOLD_SECONDS = 20.0           # no part and no beat for this long: the render stopped (page closed)
 RESERVE_SECONDS = 6.0         # a waiting render keeps the next turn this long after its last ask (the page asks every 2 s)
 MAX_PART = 64 * 1024 ** 2     # the page sends 8 MB at a time
-MAX_VIDEO = 6 * 1024 ** 3     # a 60 min song in 4K at 45 Mb/s is about 20 GB: such a song is refused before that
+MAX_VIDEO = 6 * 1024 ** 3     # one video file at most; a bigger one is refused before it renders (check_size)
+SIZE_MARGIN = 1.15            # the encoder can go over its target (Particle Words: 13.4 Mb/s measured for 12 = 1.12).
+# Not more: an hour (the longest import) in 1080p at 12 Mb/s, 5.4 GB, must still pass, so "Choose 1080p" always helps.
 MUX_TIMEOUT = 20 * 60
 MIN_FREE_MB = 500             # SEC L7: free disk space a render needs at least (the parts + the MP4 while ffmpeg runs)
 GUESS_FREE_MB = 1024          # the same when the page sends no guess of the video's size
@@ -194,6 +196,18 @@ def mux(ffmpeg: str, h264: str, audio: str, out: str, fps: int, seconds: float) 
 def _gb(mb: float) -> str:
     gb = mb / 1024
     return f"{gb:.1f}".rstrip("0").rstrip(".") if gb < 10 else str(round(gb))
+
+
+def check_size(mb: Optional[int]) -> None:
+    """Review 22 Dec (1.1.1): MAX_VIDEO was only checked while the parts came in, so a long song in 4K (an imported
+    mix: from about 21 min at 40 Mb/s, 33 min at 26 Mb/s) failed after minutes of rendering. Now the page's guess (mb,
+    in MB) is checked before it starts, with room for the encoder going over its target. ValueError with the way out:
+    1080p is about a third of the size."""
+    if mb is None:
+        return
+    if mb * 1e6 * SIZE_MARGIN > MAX_VIDEO:
+        raise ValueError(f"This video would be about {_gb(mb * 1e6 / 1024 ** 2)} GB: too large for one file. "
+                         "Choose 1080p (about a third of the size).")
 
 
 def check_space(folder: str, mb: Optional[int] = None, usage: Optional[Callable] = None) -> None:

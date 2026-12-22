@@ -124,6 +124,19 @@ class ProjectTest(unittest.TestCase):
         self.assertIn("about 39 GB, 12 GB is free", str(cm.exception))
         lv.check_space(self.tmp)  # de echte schijf van de toetsen heeft meer dan 1 GB vrij
 
+    def test_te_groot_voor_een_bestand_vooraf_geweigerd(self):
+        # 1.1.1 (review van buiten): MAX_VIDEO werd pas bij de binnenkomende stukken getoetst, dus een lange 4K-video
+        # liep minutenlang en faalde dan. Nu vooraf, met 15 % marge voor de encoder (13,4 gemeten voor 12 Mb/s).
+        mb = lambda mbps, minutes: int(mbps / 8 * minutes * 60)  # noqa: E731 (zoals de pagina: bits/8 x duur / 1e6)
+        lv.check_size(None)
+        lv.check_size(mb(12, 60))  # het langste nummer (60 min) in 1080p met Particle Words: past, dus 1080p helpt altijd
+        lv.check_size(mb(8, 60))
+        lv.check_size(mb(40, 15))  # het langste dat een model maakt (±15 min) in 4K: past
+        for mbps, minutes in ((40, 21), (26, 33)):  # de getallen uit de review
+            with self.assertRaises(ValueError) as cm:
+                lv.check_size(mb(mbps, minutes))
+            self.assertIn("too large for one file. Choose 1080p", str(cm.exception))
+
 
 class NepRij:
     def __init__(self):
