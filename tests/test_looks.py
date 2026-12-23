@@ -375,6 +375,30 @@ class RouteTest(unittest.TestCase):
         folder = os.path.join(looks.own_folder(self.lib()), lk["key"])
         self.assertEqual(sorted(os.listdir(folder)), ["bg.glsl", "license.txt", "look.json"])
 
+    def test_zip_zoals_de_prompt_hem_vraagt(self):
+        # 23 dec: de prompt vraagt de AI nu zelf om een zip (ChatGPT en Claude maken die met Python: een map met een
+        # eigen regel voor de map, deflate, LICENSE.txt in hoofdletters). Die zip moet zonder meer binnenkomen.
+        import zipfile
+        root = os.path.dirname(HERE)
+        prompt = open(os.path.join(root, "web", "look-prompt.md"), encoding="utf-8").read()
+        answer = prompt[prompt.index("ANSWER"):]
+        for words in ("zip file", "LICENSE.txt", "No other files and no folders inside it", "1 MB",
+                      "Add a look… (.zip)", "If you cannot make files"):
+            self.assertIn(words, answer, words)
+        self.assertGreaterEqual(looks.MAX_ZIP, 1024 * 1024)  # "far under 1 MB" moet waar blijven
+        self.assertTrue(looks.TEXT_RE.match("license.txt"))
+        good = json.dumps(dict(GOOD, name="Aurora Drift"))
+        path = os.path.join(self.tmp, "aurora-drift.zip")
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("aurora-drift/", "")
+            z.writestr("aurora-drift/look.json", good)
+            z.writestr("aurora-drift/bg.glsl", BG)
+            z.writestr("aurora-drift/LICENSE.txt", "MIT License\n\nCopyright (c) 2026 me\n")
+        lk = looks.import_zip(path, self.lib())
+        self.assertEqual(lk["key"], "aurora-drift")
+        folder = os.path.join(looks.own_folder(self.lib()), lk["key"])
+        self.assertEqual(sorted(os.listdir(folder)), ["bg.glsl", "license.txt", "look.json"])
+
     def test_alleen_wat_de_look_gebruikt(self):
         # SEC L4: een shader die look.json niet noemt, komt er niet in en gaat niet mee bij delen
         good = json.dumps(dict(GOOD, name="Used Only"))

@@ -339,6 +339,7 @@ function syncModel() {
     (ace && state.status && state.status.model && state.status.model !== card.key
       ? " Switching loads the model first (about a minute)." : "");
   $("#model-licence").textContent = card.license ? `License: ${card.license}` : "";
+  $("#model-credit").hidden = card.backend !== "flash";  // v1.2: ACE Music's credit where Flash makes music
   // ScragVAE is a decoder for ACE-Step only. UX-review 18 Dec: without ScragVAE installed the list had one choice
   // ("Standard") and still took the best spot of the column: then it is not shown.
   $("#decoder-field").hidden = !ace || ((state.status && state.status.decoders) || ["official"]).length < 2;
@@ -1988,6 +1989,7 @@ async function useRecipe(m) {
 // Honest about seeds (bouwplan M5): only say "the same again" where it was measured. 16 Dec, the recipe of version 2
 // made again on a test copy: ACE-Step Standard Create (2 versions, songwriter on), Standard Remix morph (2 versions) and
 // YuE2 Create all identical to the last sample (difference 0.000000). A YuE2 cover was not measured.
+// v1.2, 22 Dec: ACE Music v1 Flash Create, seed 77 twice in one process and again in a new process: identical (0.0).
 function showRecipeNote(r, lost) {
   const form = { create: createForm, remix: remixForm, cover: coverForm }[r.mode];
   const note = $(".recipe-note", form);
@@ -3399,6 +3401,73 @@ async function yueStop() {
   await pollModels(true);
 }
 
+// v1.2 (22 Dec): ACE Music v1 Flash, installed from here like YuE2 (install\\install_flash.py). ACE Music's permission
+// (21 Dec) asks that users accept their Community License and Acceptable Use Policy before the weights come in: the
+// whole text is shown first, and Install is the acceptance.
+const flashRunning = (r) => !!(r && r.flash && r.flash.install && r.flash.install.state === "running");
+function flashRow(fl) {
+  const inst = fl.install || {};
+  const row = modelRow({ key: "flash", label: "ACE Music v1 Flash", license: "Community License",
+    what: "Create: songs from a style, sung in 30 languages or instrumental, up to 10 minutes. It writes a plan for the song first.",
+    size_gb: 0, installed: fl.available, group: "flash" }, true);
+  const facts = $(".mfacts", row);
+  facts.textContent = fl.available ? `Folder: ${fl.home} · ACE Music v1 Flash Community License · made by `
+    : "13 GB download · 16 GB on disk · AMD Radeon RX 7000 or RX 9000 (tested on the RX 9070) · made by ";
+  facts.insertAdjacentHTML("beforeend", `<span class="credit"><a href="${esc(fl.credit_url)}" target="_blank" rel="noopener noreferrer">${esc(fl.credit)}</a></span>`);
+  if (fl.available && inst.state !== "running") return row;  // never "✓ Installed" while the pill says installing
+  const side = $(".mside", row);
+  side.innerHTML = "";
+  const note = (text, cls = "") => {
+    const d = document.createElement("div"); d.className = `mstate ${cls}`; d.textContent = text; side.appendChild(d);
+  };
+  const btn = (label, fn, cls = "chip") => {
+    const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = label;
+    b.addEventListener("click", fn); side.appendChild(b); return b;
+  };
+  if (inst.state === "running") {
+    if (inst.total) {
+      side.insertAdjacentHTML("beforeend", `<div class="bar"><div style="width:${Math.round(inst.done / inst.total * 100)}%"></div></div>`);
+    }
+    note(`Step ${inst.step || 0} of ${inst.steps || 7}: ${inst.label || "starting"}` + (inst.total
+      ? ` · ${gb(inst.done / 1e9)} of ${gb(inst.total / 1e9)}${inst.mb_s ? ` · ${inst.mb_s} MB/s` : ""}`
+        + `${inst.eta ? ` · about ${fmtTime(inst.eta)} left` : ""}` : ""));
+    const b = btn(inst.stopping ? "Stopping…" : "Stop", flashStop, "chip danger");
+    b.disabled = !!inst.stopping;
+  } else if (inst.installed) {
+    note("✓ Installed. Restart Biniru Music Lab to use it.", "ok");
+    btn("Restart now", () => stopStudio("restart"));
+  } else {
+    if (inst.state === "error") note(inst.error || "The installation stopped.", "bad");
+    if (inst.state === "stopped") note("Stopped. What came in is kept.");
+    btn(["error", "stopped"].includes(inst.state) ? "Continue install" : "Install (13 GB)", flashInstall);
+  }
+  return row;
+}
+async function flashInstall() {
+  let licence;
+  try { licence = await api("/api/flash/license"); } catch (e) { showError(e.message); return; }
+  const ok = await openAsk({
+    title: "Install ACE Music v1 Flash?",
+    text: "ACE Music v1 Flash is a song model made by ACE Music (acemusic.ai). They allow it in Biniru Music Lab "
+      + "because Biniru Music Lab is free and makes everything on your own PC.\n\n"
+      + "About 13 GB to download and 16 GB on disk, in the music engine folder (AppData\\Local\\BiniruMusicLab). The "
+      + "weights come straight from ACE Music's own page on Hugging Face. The last step makes a short test song: the "
+      + "first time, that takes a few minutes. You can close this panel and go on making music meanwhile.\n\n"
+      + "The weights come with the ACE Music v1 Flash Community License and its Acceptable Use Policy (Exhibit A), "
+      + "below. In short: you may use the songs you make, also commercially; not to train other AI models; not to "
+      + "imitate a real singer without their consent. Above USD 500,000 revenue a year you need a licence from ACE "
+      + "Music.\n\nBy clicking Install you accept the Community License and the Acceptable Use Policy below.",
+    copy: licence.text, ok: "Install", cancel: "Cancel" });
+  if (!ok) return;
+  try { await api("/api/flash/install", { json: {} }); } catch (e) { showError(e.message); }
+  await pollModels(true);
+  pollModels();
+}
+async function flashStop() {
+  try { await api("/api/flash/install/stop", { json: {} }); } catch (e) { showError(e.message); }
+  await pollModels(true);
+}
+
 let lastModels = null;
 // Final review A6 (19 Dec): this stopped when the panel closed, so a download that ended later never reached the Model
 // list (empty until a reload) nor the Sound list. Now it follows every download to its end, panel open or not; with
@@ -3413,6 +3482,7 @@ async function pollModels(once = false) {
       const wasRunning = lastModels && lastModels.items.some((i) => i.download && i.download.state === "running");
       const wasSound = lastModels && soundRunning(lastModels);
       const wasYue = yueRunning(lastModels);
+      const wasFlash = flashRunning(lastModels);
       lastModels = r;
       if (!modelsPanel.hidden || once) renderModels(r);
       paintPill();
@@ -3432,11 +3502,13 @@ async function pollModels(once = false) {
         fillLokr();
         syncModel();
       }
-      if (wasYue && !yueRunning(r)) {  // the YuE2 install ended: the row shows Restart now (or what went wrong)
+      if ((wasYue && !yueRunning(r)) || (wasFlash && !flashRunning(r))) {  // an install ended: Restart now, or why not
         await refreshStatus();
+        // Flash in the engine folder needs no restart (its folder is known from the start): straight into the Model list
+        if (wasFlash) fillModels(true);
         if (!modelsPanel.hidden) renderModels(r);
       }
-      if (once || !(running || soundRunning(r) || yueRunning(r))) break;
+      if (once || !(running || soundRunning(r) || yueRunning(r) || flashRunning(r))) break;
       await sleep(modelsPanel.hidden ? 3000 : 1000);
     }
   } catch (e) { /* server restarting */ } finally { if (!once) modelsPolling = false; }
@@ -3457,6 +3529,10 @@ function renderModels(r) {
   if (yue) {
     box.insertAdjacentHTML("beforeend", `<div class="mgroup">YuE2</div>`);
     box.appendChild(yueRow(yue, r.yue2_install || {}));
+  }
+  if (r.flash) {
+    box.insertAdjacentHTML("beforeend", `<div class="mgroup">ACE Music</div>`);
+    box.appendChild(flashRow(r.flash));
   }
   const lr = $("#lora-rows");
   lr.innerHTML = r.loras.length ? "" : `<li class="dim">None found yet.</li>`;
@@ -4732,8 +4808,11 @@ function paintPill() {
   } else if (yueRunning(lastModels)) {
     const y = lastModels.yue2_install;
     set(`Installing YuE2… step ${y.step || 0} of ${y.steps || 8}`, "busy", "Models & settings › Models shows the details.");
+  } else if (flashRunning(lastModels)) {
+    const f = lastModels.flash.install;
+    set(`Installing ACE Music Flash… step ${f.step || 0} of ${f.steps || 7}`, "busy", "Models & settings › Models shows the details.");
   } else if (!s.ace_installed && !s.models.length) set("No model installed yet", "bad");
-  else if (!s.ace_installed) set("YuE2 only · get the starter pack", "warn",
+  else if (!s.ace_installed) set("No ACE-Step yet · get the starter pack", "warn",
     "No ACE-Step model yet: Create without singing and Remix need it. Models & settings › starter pack.");
   else if (s.ready) set("Ready · runs on this PC only", "ready");
   else set("Loading models…", "");
@@ -4745,6 +4824,7 @@ async function refreshStatus() {
     const s = await api("/api/status");
     const first = !state.status;
     state.status = s;
+    $("#flash-credit").hidden = !(s.flash && s.flash.available);  // v1.2: stays in the top bar while Flash is there
     paintPill();
     if (first) {
       fillLokr();

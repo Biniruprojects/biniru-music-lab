@@ -13,9 +13,9 @@ title Biniru Music Lab - remove the music engine
 if not exist "%ENGINE%\biniru-engine.txt" goto nothing
 
 echo.
-echo  This removes the music engine of Biniru Music Lab (about 12 GB; with YuE2 about 27 GB):
-echo  ACE-Step 1.5, YuE2 if you installed it, their Python and ffmpeg, from your
-echo  AppData\Local\BiniruMusicLab folder.
+echo  This removes the music engine of Biniru Music Lab (about 12 GB; with YuE2 and Flash up to 43 GB):
+echo  ACE-Step 1.5, YuE2 and ACE Music Flash if you installed them, their Python and ffmpeg,
+echo  from your AppData\Local\BiniruMusicLab folder.
 echo.
 echo  Your songs, models, sounds and settings stay: they are in the Biniru Music Lab folder.
 echo  Quit Biniru Music Lab first: right-click its icon by the clock, click Quit.
@@ -31,6 +31,9 @@ if exist "%ENGINE%.removing\" rd /s /q "%ENGINE%.removing" 2>nul
 ren "%ENGINE%" "%LEAF%.removing" 2>nul
 if exist "%ENGINE%\" goto busy
 rd /s /q "%ENGINE%.removing" 2>nul
+rem v1.2: ACE Music Flash keeps its graphics-card caches here when the engine folder has letters like e-umlaut
+rem in it (app\flash.py, ascii_dir). Only caches, made again when needed.
+if exist "%ProgramData%\BiniruMusicLab\" rd /s /q "%ProgramData%\BiniruMusicLab" 2>nul
 echo.
 echo  Removed. To remove Biniru Music Lab completely, delete its folder too
 echo  (first copy the folder library somewhere if you want to keep your songs).

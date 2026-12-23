@@ -35,7 +35,9 @@ SEGMENT_OF = {"Detecting the language": "lang", "Planning the song": "plan", "Wr
               "Writing the cover": "cover", "Writing the song": "cover", "Synthesizing": "cover",
               "Decoding the cover": "cover", "Decoding the song": "cover",
               # LRC module L1: the lyric timing, while a song is made and as a job of its own (engine.time_song)
-              "Timing the lyrics": "timing", "Listening to the song": "timing", "Reading the lyrics": "timing"}
+              "Timing the lyrics": "timing", "Listening to the song": "timing", "Reading the lyrics": "timing",
+              # ACE Music v1 Flash (app/flash.py): its own process per job, then plan + song (streamed)
+              "Loading ACE Music Flash": "load", "Flash writes a plan": "flash", "Flash makes the song": "flash"}
 
 # Seconds per audio second per version, per model profile ("<profile>:<step>"), plus fixed seconds for planning and
 # for switching models. Starting values from proef 5 (5 Dec, after the offload fix); they correct themselves.
@@ -61,6 +63,10 @@ DEFAULT_RATES = {
     # conditioning, then the timing): 12-21 s for songs of 45-75 s. XL not measured yet; they correct themselves.
     "standard:timing": 0.04, "xl:timing": 0.04, "xl_best:timing": 0.04,
     "standard:timing_after": 0.3, "xl:timing_after": 0.3, "xl_best:timing_after": 0.3,
+    # ACE Music v1 Flash (22 Dec, RX 9070, v0.3.4): a new process loads in 8-25 s; 60 s of song in 30.8 s once warm
+    # (0.51). The very first song after installing takes minutes more (Triton builds its kernels; the installer's test
+    # song does that). Its own length guess per sung line starts as YuE2's.
+    "flash:load_s": 25.0, "flash:create": 0.55, "flash:line_s": 13.0,
 }
 
 

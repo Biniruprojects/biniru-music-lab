@@ -1,8 +1,8 @@
 # Biniru Music Lab
 
-A music studio for **ACE-Step 1.5** (and optionally **YuE2**) that runs on your own PC. You get a Suno-style page in
-your browser, but no account, no credits and no upload: the songs are made on your own graphics card and stay on
-your disk.
+A music studio for **ACE-Step 1.5** (and optionally **YuE2** and **ACE Music v1 Flash**, made by
+[ACE Music](https://acemusic.ai)) that runs on your own PC. You get a Suno-style page in your browser, but no account,
+no credits and no upload: the songs are made on your own graphics card and stay on your disk.
 
 It was made on and for an **AMD graphics card on Windows (ROCm)**, where most music tools assume NVIDIA.
 
@@ -18,6 +18,9 @@ It was made on and for an **AMD graphics card on Windows (ROCm)**, where most mu
   styles and your own saved styles.
 - **Remix** a song you have into a new style, the whole song or a part of it. A slider sets how much of the original
   stays.
+- **Create with ACE Music v1 Flash** (optional, by [ACE Music](https://acemusic.ai)): songs sung in 30 languages or
+  instrumental, up to 10 minutes. Flash writes a plan for the song first. On the RX 9070 a song of one minute takes
+  about 30 seconds once it runs.
 - **Cover a song** with YuE2: the melody stays, the style and the lyrics are new. The studio reads the song
   (SheetSage2), can look up its lyrics on lrclib.net, and fits the lyrics to the parts of the song.
 - **Library**: play, compare up to four songs at once, stars and favorites, playlists, projects with notes,
@@ -57,6 +60,10 @@ It only goes on the internet when you click for it:
 - downloading a model or a sound, or searching for sounds: huggingface.co;
 - **Find lyrics** (Cover) and **Find on LRCLIB** (Time the lyrics): lrclib.net, sending only the artist and the
   title.
+- **Browse community looks…** (Lyric video): GitHub, to read the list of community looks and their pictures, and the
+  zip of a look you add. Nothing about you is sent.
+- **Share with the community…** reads that same list from GitHub (is your look's name still free?), then opens
+  GitHub's form in your browser; what you send there, you send yourself.
 
 ## What you need
 
@@ -68,6 +75,7 @@ It only goes on the internet when you click for it:
 - Disk space: about 30 GB for the music engine (12 GB) and the starter pack (10.1 GB); one XL model is about
   20 GB more.
 - Optional: **YuE2 + SheetSage2**, for Cover and for YuE2 songs (see below).
+- Optional: **ACE Music v1 Flash**, about 16 GB more on disk (see below).
 
 ## Install
 
@@ -133,6 +141,30 @@ yue2\
 The studio runs YuE2 and SheetSage2 **offline**, so the models must be in `hf\` before the first cover. When it is
 all there, Models & settings shows **YuE2 + SheetSage2** with a ✓.
 
+### ACE Music v1 Flash (songs in 30 languages, by ACE Music)
+
+[ACE Music v1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash) is made by [ACE Music](https://acemusic.ai).
+ACE Music gave Biniru Music Lab written permission to use it (December 2026), because Biniru Music Lab is free, open
+source and runs only on your own PC; that permission does not carry over to forks (see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
+
+**Models & settings › Models › ACE Music v1 Flash › Install** (about 13 GB to download, 16 GB on disk). The page
+first shows ACE Music's **Community License** and its **Acceptable Use Policy** in full: clicking Install accepts
+them. In short: you may use the songs you make, also commercially, but not to train other AI models, and not to
+imitate a real singer without their consent. Then `install\install_flash.py` puts Flash in
+`%LOCALAPPDATA%\BiniruMusicLab\flash`: ACE Music's code (v0.3.4, commit `9fecf3f`), its own environment with Python
+3.14 and AMD's PyTorch for ROCm 10.1 for your card's chip ([install/lock-flash.txt](install/lock-flash.txt),
+[install/flash-amd.json](install/flash-amd.json)), and the weights straight from
+[ACE Music's Hugging Face page](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash) at a fixed revision, every file
+checked against its sha256 ([install/flash-files.json](install/flash-files.json)). The last step makes a short test
+song; the first time, that takes a few minutes (the graphics-card kernels are built once). The log is
+`logs\install-flash.log`. When it is done, click **Restart now**.
+
+It needs an AMD Radeon RX 7000 or RX 9000 card with at least 8 GB of video memory. We tested it on the RX 9070; the
+sets for the other chips (RX 9060, RX 7900, RX 7800/7700, RX 7600 and the Radeon 890M/8060S) come from AMD but were
+not tested by us. Flash loads for every job (about half a minute), then makes a minute of song in about 30 seconds
+on the RX 9070. Every song made with it keeps Flash's own plan in its recipe.
+
 ## Start, stop, update
 
 - **Start**: double-click `Start-BiniruMusicLab.bat`. Double-click it again while it runs: it only opens the page.
@@ -170,7 +202,9 @@ Environment variables override `settings.json`: `MUSICLAB_ACE_ROOT`, `MUSICLAB_Y
 - **No models are included.** You download them from their makers, and their licences apply to them. In short:
   ACE-Step 1.5 is MIT. The YuE2 weights are CC BY-NC 4.0, with an extra permission for individual creators,
   including selling what you make; companies need a licence from its makers. The SheetSage2 and MERT-v2 weights are
-  CC BY-NC 4.0. Every sound (LoRA) has its own licence, shown before you download it.
+  CC BY-NC 4.0. ACE Music v1 Flash comes with ACE Music's Community License and Acceptable Use Policy (you may use
+  what you make, also commercially; not to train other AI models). Every sound (LoRA) has its own licence, shown
+  before you download it.
 - Details and links: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). This is not legal advice: read the licences
   themselves when it matters.
 
@@ -194,6 +228,7 @@ Environment variables override `settings.json`: `MUSICLAB_ACE_ROOT`, `MUSICLAB_Y
 ## Credits
 
 ACE-Step 1.5 by ACE Studio and StepFun. YuE2, SheetSage2 and MERT by the Multimodal Art Projection team (m-a-p).
+ACE Music v1 Flash by [ACE Music](https://acemusic.ai).
 Lyrics search by [lrclib.net](https://lrclib.net). Audio conversion by [FFmpeg](https://ffmpeg.org). Lyric video
 fonts: Anton, Montserrat, Nunito and Playfair Display (SIL Open Font License, see THIRD-PARTY-NOTICES.md).
 

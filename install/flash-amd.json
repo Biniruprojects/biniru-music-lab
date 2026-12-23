@@ -1,0 +1,302 @@
+{
+ "index": "https://stable.repo.amd.com/rocm/whl-next/",
+ "note": "uv pip compile --generate-hashes, 22 Dec 2026, Python 3.14 Windows; sizes from AMD's server",
+ "common": [
+  {
+   "name": "rocm_sdk_core-10.1.0-py3-none-win_amd64.whl",
+   "url": "https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-core/rocm_sdk_core-10.1.0-py3-none-win_amd64.whl",
+   "size": 776978384,
+   "sha256": "b12f1c4cde14ed1cd8864006d17586c6b1e6a4e4695b9597cfe04ed7715e952f",
+   "package": "rocm-sdk-core",
+   "version": "10.1.0"
+  },
+  {
+   "name": "rocm_sdk_libraries-10.1.0-py3-none-win_amd64.whl",
+   "url": "https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-libraries/rocm_sdk_libraries-10.1.0-py3-none-win_amd64.whl",
+   "size": 118645973,
+   "sha256": "0c34bafbb4aa626cc710d8b130bb314f591194c3d79eeb5892b755ea0be06159",
+   "package": "rocm-sdk-libraries",
+   "version": "10.1.0"
+  },
+  {
+   "name": "torch-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+   "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/torch/torch-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+   "size": 115566673,
+   "sha256": "3c90c015ff24b6df6aee8f127213bdbc45f87e5f88680a624d7e6be2fcb728da",
+   "package": "torch",
+   "version": "2.14.0+rocm10.1.0"
+  },
+  {
+   "name": "torchaudio-2.11.0.3+rocm10.1.0-cp314-cp314-win_amd64.whl",
+   "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/torchaudio/torchaudio-2.11.0.3%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+   "size": 2107362,
+   "sha256": "63f205d5d9407c16efe55c32ec4e106de4660230154bac28e9dd3a69c5c68a07",
+   "package": "torchaudio",
+   "version": "2.11.0.3+rocm10.1.0"
+  },
+  {
+   "name": "torchvision-0.29.0a0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+   "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/torchvision/torchvision-0.29.0a0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+   "size": 944913,
+   "sha256": "75ec525e857355d7e460c242cf9e984cebbf7c6a649d4f56099566c7ef8ac63d",
+   "package": "torchvision",
+   "version": "0.29.0a0+rocm10.1.0"
+  },
+  {
+   "name": "rocm_bootstrap-0.3.0-py3-none-any.whl",
+   "url": "https://stable.repo.amd.com/rocm/core/whl-next/rocm-bootstrap/rocm_bootstrap-0.3.0-py3-none-any.whl",
+   "size": 30532,
+   "sha256": "62d0160ecdd86f7132dbab9aec257cb2c96327df2592b0633aa6bb56399cc095",
+   "package": "rocm-bootstrap",
+   "version": "0.3.0"
+  },
+  {
+   "name": "rocm-10.1.0.tar.gz",
+   "url": "https://stable.repo.amd.com/rocm/core/whl-next/rocm/rocm-10.1.0.tar.gz",
+   "size": 27536,
+   "sha256": "e6616e62ebd1324031681e6e59349d46ee4f143a8d8f4f901a91c35c993041fc",
+   "package": "rocm",
+   "version": "10.1.0"
+  }
+ ],
+ "devices": {
+  "gfx1100": [
+   {
+    "name": "amd_torch_device_gfx110x-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx110x/amd_torch_device_gfx110x-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 307045456,
+    "sha256": "351aada329d625f7cb9896faba4720a93171980698ae8c61bdedcd00676ae626",
+    "package": "amd-torch-device-gfx110x",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "rocm_sdk_device_gfx1100-10.1.0-py3-none-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-device-gfx1100/rocm_sdk_device_gfx1100-10.1.0-py3-none-win_amd64.whl",
+    "size": 201201815,
+    "sha256": "89b6fc9b76c0ea8cbf437e53c5bf0cd992a2f642ec6ddd34829a94f07f89b0b0",
+    "package": "rocm-sdk-device-gfx1100",
+    "version": "10.1.0"
+   },
+   {
+    "name": "amd_torch_device_gfx1100-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx1100/amd_torch_device_gfx1100-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 50350259,
+    "sha256": "7327ba90c980d4b5d39a763ba5e72a714fe0375f6362acdcb91188abb8b5a1e6",
+    "package": "amd-torch-device-gfx1100",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "amd_torchvision_device_gfx1100-0.29.0a0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torchvision-device-gfx1100/amd_torchvision_device_gfx1100-0.29.0a0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 139046,
+    "sha256": "9f2cf5342f44611ecbac3c2e4a81dcc5963baa754e84dab61c3393185e76f703",
+    "package": "amd-torchvision-device-gfx1100",
+    "version": "0.29.0a0+rocm10.1.0"
+   }
+  ],
+  "gfx1101": [
+   {
+    "name": "amd_torch_device_gfx110x-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx110x/amd_torch_device_gfx110x-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 307045456,
+    "sha256": "351aada329d625f7cb9896faba4720a93171980698ae8c61bdedcd00676ae626",
+    "package": "amd-torch-device-gfx110x",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "rocm_sdk_device_gfx1101-10.1.0-py3-none-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-device-gfx1101/rocm_sdk_device_gfx1101-10.1.0-py3-none-win_amd64.whl",
+    "size": 196911954,
+    "sha256": "ac33a8e1e4b23a93a28f8f5770dd7b07c40d7591db1046210be10aa53dca30d7",
+    "package": "rocm-sdk-device-gfx1101",
+    "version": "10.1.0"
+   },
+   {
+    "name": "amd_torch_device_gfx1101-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx1101/amd_torch_device_gfx1101-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 50316642,
+    "sha256": "6a100525b7419a0de9015733db35c2f882ea6d7dab9f4c937ae00616f89c55b5",
+    "package": "amd-torch-device-gfx1101",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "amd_torchvision_device_gfx1101-0.29.0a0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torchvision-device-gfx1101/amd_torchvision_device_gfx1101-0.29.0a0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 139386,
+    "sha256": "350903ade028321a85626e5ac0027c5e0cddde3f26372377e2b0cb4f23259bf7",
+    "package": "amd-torchvision-device-gfx1101",
+    "version": "0.29.0a0+rocm10.1.0"
+   }
+  ],
+  "gfx1102": [
+   {
+    "name": "amd_torch_device_gfx110x-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx110x/amd_torch_device_gfx110x-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 307045456,
+    "sha256": "351aada329d625f7cb9896faba4720a93171980698ae8c61bdedcd00676ae626",
+    "package": "amd-torch-device-gfx110x",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "rocm_sdk_device_gfx1102-10.1.0-py3-none-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-device-gfx1102/rocm_sdk_device_gfx1102-10.1.0-py3-none-win_amd64.whl",
+    "size": 194129369,
+    "sha256": "eef6cd62c3795517ff5c003c39c6d25c2f6f3b8340e90046d83b985f7e533de5",
+    "package": "rocm-sdk-device-gfx1102",
+    "version": "10.1.0"
+   },
+   {
+    "name": "amd_torch_device_gfx1102-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx1102/amd_torch_device_gfx1102-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 50529099,
+    "sha256": "a14166347e4f19bafcc045a70d24f4e6966862377c1cca4b28a1d642b06be209",
+    "package": "amd-torch-device-gfx1102",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "amd_torchvision_device_gfx1102-0.29.0a0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torchvision-device-gfx1102/amd_torchvision_device_gfx1102-0.29.0a0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 139275,
+    "sha256": "8043ed8074ca7385fb1080699f918eb73e62fba299c72186f66e47ca5a598aa3",
+    "package": "amd-torchvision-device-gfx1102",
+    "version": "0.29.0a0+rocm10.1.0"
+   }
+  ],
+  "gfx1150": [
+   {
+    "name": "amd_torch_device_gfx115x-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx115x/amd_torch_device_gfx115x-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 231677460,
+    "sha256": "4d32f6a528fe0d3c0c59f9697ce4df21b46bc58ebd4b7ae5a508dc73efbd0dbb",
+    "package": "amd-torch-device-gfx115x",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "rocm_sdk_device_gfx1150-10.1.0-py3-none-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-device-gfx1150/rocm_sdk_device_gfx1150-10.1.0-py3-none-win_amd64.whl",
+    "size": 142761103,
+    "sha256": "d3d6062fe53ef4a8cdd1f633cf49f20639087e2382316da9fcb8af0a7d11cd04",
+    "package": "rocm-sdk-device-gfx1150",
+    "version": "10.1.0"
+   },
+   {
+    "name": "amd_torch_device_gfx1150-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx1150/amd_torch_device_gfx1150-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 50110474,
+    "sha256": "912041facae77ab21a1ab655599126bc771cb3164618bcc972c7bdcd00ea12d4",
+    "package": "amd-torch-device-gfx1150",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "amd_torchvision_device_gfx1150-0.29.0a0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torchvision-device-gfx1150/amd_torchvision_device_gfx1150-0.29.0a0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 135349,
+    "sha256": "d1e6a21faf6edd6c4b3a806126bfd907878a3182907916ca11901053627a8486",
+    "package": "amd-torchvision-device-gfx1150",
+    "version": "0.29.0a0+rocm10.1.0"
+   }
+  ],
+  "gfx1151": [
+   {
+    "name": "amd_torch_device_gfx115x-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx115x/amd_torch_device_gfx115x-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 231677460,
+    "sha256": "4d32f6a528fe0d3c0c59f9697ce4df21b46bc58ebd4b7ae5a508dc73efbd0dbb",
+    "package": "amd-torch-device-gfx115x",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "rocm_sdk_device_gfx1151-10.1.0-py3-none-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-device-gfx1151/rocm_sdk_device_gfx1151-10.1.0-py3-none-win_amd64.whl",
+    "size": 147106791,
+    "sha256": "fae4c7c597a632dbc73ad6f986c0554fce951e4d85900ff7c61102004a06fcda",
+    "package": "rocm-sdk-device-gfx1151",
+    "version": "10.1.0"
+   },
+   {
+    "name": "amd_torch_device_gfx1151-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx1151/amd_torch_device_gfx1151-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 49934270,
+    "sha256": "a12985b9da5b2cb9577fc828ba9eacb9080f9e2ef245ef287796cd743b688c42",
+    "package": "amd-torch-device-gfx1151",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "amd_torchvision_device_gfx1151-0.29.0a0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torchvision-device-gfx1151/amd_torchvision_device_gfx1151-0.29.0a0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 135179,
+    "sha256": "6c8dd379d001ece69034650595fa326963010ab748ac4d0aa3f4f98a3a3b7429",
+    "package": "amd-torchvision-device-gfx1151",
+    "version": "0.29.0a0+rocm10.1.0"
+   }
+  ],
+  "gfx1200": [
+   {
+    "name": "rocm_sdk_device_gfx1200-10.1.0-py3-none-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-device-gfx1200/rocm_sdk_device_gfx1200-10.1.0-py3-none-win_amd64.whl",
+    "size": 378463821,
+    "sha256": "8b670bee24ca4fc6c13c1eb58e9c6c39929913107ce00a8661c4db9d3e39d9fa",
+    "package": "rocm-sdk-device-gfx1200",
+    "version": "10.1.0"
+   },
+   {
+    "name": "amd_torch_device_gfx12_0-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx12-0/amd_torch_device_gfx12_0-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 171974545,
+    "sha256": "ecf510cb61b06711640d5c596fe4d2894756e041b2b59635430de47f6cde1eec",
+    "package": "amd-torch-device-gfx12-0",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "amd_torch_device_gfx1200-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx1200/amd_torch_device_gfx1200-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 51008407,
+    "sha256": "f621c7521e5b96c8cf4517eaad3743910ebbbf2ddd99ef3e43ac612705102393",
+    "package": "amd-torch-device-gfx1200",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "amd_torchvision_device_gfx1200-0.29.0a0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torchvision-device-gfx1200/amd_torchvision_device_gfx1200-0.29.0a0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 130918,
+    "sha256": "c00d3947c6d22aa18f571268233735dab034d86e4594bed3c934fce0beb45726",
+    "package": "amd-torchvision-device-gfx1200",
+    "version": "0.29.0a0+rocm10.1.0"
+   }
+  ],
+  "gfx1201": [
+   {
+    "name": "rocm_sdk_device_gfx1201-10.1.0-py3-none-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-device-gfx1201/rocm_sdk_device_gfx1201-10.1.0-py3-none-win_amd64.whl",
+    "size": 314133708,
+    "sha256": "56085e8f865b6b96c230fe8d1731074103553d0d958a31be13907d01e558fd0e",
+    "package": "rocm-sdk-device-gfx1201",
+    "version": "10.1.0"
+   },
+   {
+    "name": "amd_torch_device_gfx12_0-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx12-0/amd_torch_device_gfx12_0-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 171974545,
+    "sha256": "ecf510cb61b06711640d5c596fe4d2894756e041b2b59635430de47f6cde1eec",
+    "package": "amd-torch-device-gfx12-0",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "amd_torch_device_gfx1201-2.14.0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx1201/amd_torch_device_gfx1201-2.14.0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 51083194,
+    "sha256": "28bce7678098fba8a0ffce7a399a21d08045cfe9e61986251a8e8ce63aa48510",
+    "package": "amd-torch-device-gfx1201",
+    "version": "2.14.0+rocm10.1.0"
+   },
+   {
+    "name": "amd_torchvision_device_gfx1201-0.29.0a0+rocm10.1.0-cp314-cp314-win_amd64.whl",
+    "url": "https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torchvision-device-gfx1201/amd_torchvision_device_gfx1201-0.29.0a0%2Brocm10.1.0-cp314-cp314-win_amd64.whl",
+    "size": 130913,
+    "sha256": "cabdd25639c591040e974fd74a45b7206acb57a33be69cff001f459238dba46f",
+    "package": "amd-torchvision-device-gfx1201",
+    "version": "0.29.0a0+rocm10.1.0"
+   }
+  ]
+ }
+}

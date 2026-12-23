@@ -24,6 +24,20 @@ FIELDS = ("state", "step", "steps", "label", "done", "total", "mb_s", "eta", "er
 
 
 class YueInstall:
+    """One model installed from the page. YuE2 is the first; ACE Music v1 Flash (app/flash_install.py) is the same
+    button with its own script, status file and folder."""
+    name = "YuE2"
+    log_name = "install-yue2.log"
+    steps = 8
+
+    @staticmethod
+    def ready_file() -> str:
+        return settings.ENGINE_YUE_READY
+
+    @staticmethod
+    def is_available() -> bool:
+        return cover.available()
+
     def __init__(self, script: str = SCRIPT, status: str = STATUS):
         self.script, self.status = script, status
         self.proc: Optional[subprocess.Popen] = None
@@ -52,9 +66,9 @@ class YueInstall:
             else:
                 state = "error"
                 data["error"] = data.get("error") or (f"The installation stopped (exit code {self.proc.returncode}). "
-                                                      "Try again; logs\\install-yue2.log says why.")
+                                                      f"Try again; logs\\{self.log_name} says why.")
         out = {k: data.get(k) for k in FIELDS}
-        out.update(state=state, installed=os.path.isfile(settings.ENGINE_YUE_READY), available=cover.available(),
+        out.update(state=state, installed=os.path.isfile(self.ready_file()), available=self.is_available(),
                    stopping=self.stopping and self.running())
         return out
 
@@ -64,13 +78,14 @@ class YueInstall:
 
     def _start(self) -> dict:
         if self.running():
-            raise ValueError("YuE2 is already being installed.")
-        if cover.available():
-            raise ValueError("YuE2 is already installed.")
+            raise ValueError(f"{self.name} is already being installed.")
+        if self.is_available():
+            raise ValueError(f"{self.name} is already installed.")
         self.stopping = False
         os.makedirs(os.path.dirname(self.status), exist_ok=True)
         with open(self.status, "w", encoding="utf-8") as f:  # no old error or old progress in the page meanwhile
-            json.dump({"state": "running", "step": 0, "steps": 8, "label": "Starting", "updated": time.time()}, f)
+            json.dump({"state": "running", "step": 0, "steps": self.steps, "label": "Starting",
+                       "updated": time.time()}, f)
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PYTHON", "VIRTUAL_ENV", "__PYVENV"))}
         # Its output goes to logs\\install-yue2.log, which it opens itself (install_yue2.own_log): a second opening
         # here wrote over its lines (19 Dec).

@@ -76,8 +76,15 @@ RULES FOR A GOOD RESULT
 - Use fwidth() for smooth edges on thin lines.
 
 ANSWER
-Give the folder name, then every file complete, each in its own code block with its file name above it. Then tell me how to install it:
+Pack the look in a zip file I can download, if you can make files (ChatGPT and Claude can):
+- One folder with the folder name. In it: look.json, every .glsl file that look.json names, and LICENSE.txt with the licence text. No other files and no folders inside it.
+- Zip that folder with normal zip compression, and give the zip the folder name, like my-look.zip. It stays far under 1 MB.
+- Give me the zip as a download, and also show every file in its own code block, so I can read what is in it.
+Then tell me: in Biniru Music Lab, open a song's Lyric video tab, press "Add a look… (.zip)" and choose the zip.
+
+If you cannot make files: give the folder name, then every file complete, each in its own code block with its file name above it. Then tell me how to install it:
 1. Make a folder with that name and save each file in it (in Notepad: "Save as", type the exact name, "Save as type": All files, encoding UTF-8).
 2. Right-click the folder: "Compress to ZIP file".
 3. In Biniru Music Lab: open a song's Lyric video tab, press "Add a look… (.zip)" and choose the zip.
-If the studio says the look cannot be added, or switches it off, I will paste its message here: then fix the files and give the changed ones again in full.
+
+If the studio says the look cannot be added, or switches it off, I will paste its message here: then fix the files and give me the whole look again, as a new zip (or the changed files in full).

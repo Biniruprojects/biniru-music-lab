@@ -169,9 +169,11 @@ copies of the letters; weight the samples so the far ones count less (see `web/l
 
 You do not need to write GLSL yourself. In the Lyric Video tab, press **Make a look with AI…**: it shows a prompt with
 everything an assistant (Claude, ChatGPT, Gemini, a local model) needs to make a look; **Copy the prompt** puts it on
-the clipboard. Paste it,
-say what you would like (or "free choice"), save the files it gives you in a folder, zip it and press **Add a look…
-(.zip)**. If the studio refuses the look or switches it off, it says why: paste that message back into the assistant.
+the clipboard. Paste it and
+say what you would like (or "free choice"). The prompt asks for the look as a zip file (ChatGPT and Claude make one
+you can download); press **Add a look… (.zip)** and choose it. An assistant that cannot make files gives the files as
+text: save them in a folder and zip it. If the studio refuses the look or switches it off, it says why: paste that
+message back into the assistant.
 The prompt is [web/look-prompt.md](../web/look-prompt.md); a test checks that it names everything the studio allows.
 
 ## Sharing and installing a look
@@ -183,6 +185,13 @@ The prompt is [web/look-prompt.md](../web/look-prompt.md); a test checks that it
   wrong if it cannot be used. A look you add is marked "yours" in the gallery and is kept in your library folder
   (`library/_looks/<name>/`), so it stays when the studio is updated. Adding a look with the same name again asks
   whether to replace it. **Remove “…”** takes one of your own looks away again (the videos you made with it stay).
+- **Community looks:** **Browse community looks…** shows the looks people shared in
+  [biniru-music-lab-looks](https://github.com/Biniruprojects/biniru-music-lab-looks); **Add** puts one in your gallery
+  (checked against the list's sha256, then like every zip). **Share with the community…** (on a look of your own) saves
+  the zip and opens that repository's form in your browser with the name, your name and the licence filled in; drag
+  the zip in and submit. The rules are in its README: made by you, MIT, CC0 or CC-BY, no brand names or real people,
+  and a folder and a name no other community look has (the window warns when one is taken; the repository's check
+  then suggests a free name).
 - **What a zip may hold:** `look.json`, `.glsl` files and a `LICENSE` or `README` (`.txt` or `.md`), at the top of the
   zip or in one folder; at most 32 files and 1 MB. Nothing else: no scripts, no pictures, no paths outside the folder.
   The folder's name becomes the look's name in the studio (lower case letters, digits and dashes), else the look's own

@@ -66,6 +66,26 @@ def default_yue_home() -> str:
     return beside
 
 
+# ACE Music v1 Flash (v1.2, 22 Dec 2026), installed from the page (install\install_flash.py): in the engine folder as
+# well. Its environment's deepest file lies 182 characters below venv\ (AMD's hipBLASLt tables): with the longest user
+# name Windows allows that is 252 characters, under Windows' 260.
+ENGINE_FLASH = os.path.join(ENGINE_DIR, "flash")
+ENGINE_FLASH_READY = os.path.join(ENGINE_FLASH, "installed.txt")
+
+
+def has_flash(home: str) -> bool:
+    """A Flash folder with its environment."""
+    return os.path.isfile(os.path.join(home, "venv", "Scripts", "python.exe"))
+
+
+def default_flash_home() -> str:
+    """Flash next to the studio when it is there, else the one the page installed (the page offers to install it)."""
+    beside = os.path.join(STUDIO, "flash")
+    if not has_flash(beside) and os.path.isfile(ENGINE_FLASH_READY):
+        return ENGINE_FLASH
+    return beside if has_flash(beside) else ENGINE_FLASH
+
+
 def add_engine_tools() -> None:
     """ffmpeg and ffprobe from the engine come first: every part of the studio finds them on the PATH (and so do the
     programs it starts). One on the PC already still works when the engine has none."""
@@ -79,14 +99,15 @@ def add_engine_tools() -> None:
 DEFAULTS = {
     "ace_root": default_ace_root(),                     # the ACE-Step 1.5 install (code + its Python environment)
     "yue_home": default_yue_home(),                     # YuE2 + SheetSage2, each with their own environment
+    "flash_home": default_flash_home(),                 # ACE Music v1 Flash with its own environment and weights
     "models_root": os.path.join(STUDIO, "models"),      # models live in its "checkpoints" folder (ACE-Step's layout)
     "loras_dir": os.path.join(STUDIO, "loras"),         # one folder per LoRA/LoKr
     "library": os.path.join(STUDIO, "library"),         # everything you make
     "port": 7870,
     "loras": [],  # LoRA/LoKr folders elsewhere on the PC: [{"path", "label", "key"?, "fits": ["2b"|"xl"]}]
 }
-ENV = {"ace_root": "ACE_ROOT", "yue_home": "YUE_HOME", "models_root": "MODELS", "loras_dir": "LORAS",
-       "library": "LIBRARY", "port": "PORT"}  # MUSICLAB_ + this
+ENV = {"ace_root": "ACE_ROOT", "yue_home": "YUE_HOME", "flash_home": "FLASH_HOME", "models_root": "MODELS",
+       "loras_dir": "LORAS", "library": "LIBRARY", "port": "PORT"}  # MUSICLAB_ + this
 EDITABLE = ("ace_root", "yue_home", "models_root", "loras_dir", "library")  # the paths on the Settings page
 
 

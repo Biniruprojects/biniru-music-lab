@@ -30,11 +30,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 from starlette.background import BackgroundTask
 
-from . import (NAME, VERSION, audiotools, bench, cover, hardware, loras, lyric_timing, lyric_video, models, projects,
-               prompts, recipe, settings, sounds, storage, system)
+from . import (NAME, VERSION, audiotools, bench, community, cover, flash, hardware, loras, lyric_timing,
+               lyric_video, models, projects, prompts, recipe, settings, sounds, storage, system)
 from . import looks as looks_mod
 from .backends import card_of
 from .downloads import Downloads
+from .flash_install import FlashInstall, license_text as flash_license_text
 from .yue_install import YueInstall
 from .engine import (DECODERS, PAGE_REMIX_METHODS, REMIX_METHODS, Engine, Request, TimingRequest,
                      wants_instrumental)
@@ -69,6 +70,7 @@ runner.stamp = project_store.stamp
 downloads = Downloads()
 sound_downloads = sounds.SoundDownloads(SETTINGS["loras_dir"])  # M12: one sound at a time, next to the models
 yue2_install = YueInstall()  # 19 Dec: YuE2 + SheetSage2 installed from the page (install\install_yue2.py)
+flash_install = FlashInstall()  # v1.2: ACE Music v1 Flash, the same way (install\install_flash.py)
 app = FastAPI(title=NAME, docs_url=None, redoc_url=None, openapi_url=None)
 
 # Only the studio's own page may use the studio (final review, 19 Dec 2026). Without this, any website could:
@@ -281,7 +283,14 @@ def _remember(style: str, mode: str, profile: str) -> None:
 
 
 def _model_labels() -> dict:
-    return dict({d.key: d.label for d in models.DITS}, yue2="YuE2")
+    return dict({d.key: d.label for d in models.DITS}, yue2="YuE2", flash="ACE Music v1 Flash")
+
+
+def _flash_view() -> dict:
+    """What the page needs about Flash: installed or not, the install button, and ACE Music's credit (their licence
+    and permission: "ACE Music" linked to acemusic.ai where music is made, and on the about page)."""
+    return {"available": flash.available(), "home": flash.FLASH_HOME, "max_seconds": flash.MAX_SECONDS,
+            "install": flash_install.view(), "credit": flash.CREDIT, "credit_url": flash.CREDIT_URL}
 
 
 # ---------------------------------------------------------------- routes
@@ -301,7 +310,8 @@ def status():
             "cover": {"available": cover.available(), "max_seconds": cover.MAX_SECONDS, "home": cover.YUE_HOME,
                       "install": yue2_install.view(),
                       "presets": [{"key": k, "id": f"yue2:{k}", "label": label, "style": s}
-                                  for k, label, s in cover.PRESETS]}}
+                                  for k, label, s in cover.PRESETS]},
+            "flash": _flash_view()}
 
 
 # ---------------------------------------------------------------- the studio itself (M11): quit, restart, log, update
@@ -394,7 +404,32 @@ def models_list():
     view = downloads.view()
     return {"items": [dict(i, download=view.get(i["key"])) for i in models.status()],
             "checkpoints": models.CHECKPOINTS, "loras": loras.find(), "loras_dir": SETTINGS["loras_dir"],
-            "sound_downloads": sound_downloads.view(), "yue2_install": yue2_install.view()}
+            "sound_downloads": sound_downloads.view(), "yue2_install": yue2_install.view(), "flash": _flash_view()}
+
+
+@app.get("/api/flash/license")
+def flash_license():
+    """ACE Music's Community License with its Acceptable Use Policy, shown in full before Install (their condition 3:
+    users accept both before they download the weights)."""
+    text = flash_license_text()
+    if not text:
+        raise HTTPException(404, "The licence text is missing from the install folder.")
+    return {"text": text, "url": f"https://huggingface.co/{flash.HF_REPO}/blob/{flash.HF_REVISION}/LICENSE"}
+
+
+@app.post("/api/flash/install")
+def flash_install_start():
+    """ACE Music v1 Flash (v1.2): about 12 GB, in the engine folder. The page shows the licence and the Acceptable
+    Use Policy first; the weights come from ACE Music's own Hugging Face page."""
+    try:
+        return flash_install.start()
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/flash/install/stop")
+def flash_install_stop():
+    return flash_install.stop()
 
 
 @app.post("/api/yue2/install")
@@ -531,7 +566,8 @@ _versions = {}  # read once: the panel asks every second and the ACE-Step versio
 def _system_extra() -> dict:
     if not _versions:
         _versions["ACE-Step 1.5"] = system._ace_version(SETTINGS["ace_root"]) or None
-    return dict(_versions, YuE2="installed" if cover.available() else "not installed")
+    return dict(_versions, YuE2="installed" if cover.available() else "not installed",
+                **{"ACE Music v1 Flash": "installed" if flash.available() else "not installed"})
 
 
 def _last_measured_job() -> dict:
@@ -574,6 +610,9 @@ def _bench_request(card):
     if card.backend == "yue2":
         return cover.SongRequest(style=cover.build_style(p["style"], p["bpm"]), lyrics=p["lyrics"], seeds=[p["seed"]],
                                  duration=cover.song_length_guess(p["lyrics"], runner.timing.rates["yue2:line_s"]))
+    if card.backend == "flash":
+        return flash.FlashRequest(caption=p["style"], lyrics=p["lyrics"], seeds=[p["seed"]], duration=p["duration"],
+                                  bpm=p["bpm"], keyscale=p["keyscale"], expected=float(p["duration"]))
     return Request(mode="create", style=p["style"], lyrics=p["lyrics"], instrumental=False, duration=p["duration"],
                    bpm=p["bpm"], keyscale=p["keyscale"], seed=p["seed"], versions=p["versions"], use_lm=True,
                    rewrite_style=False, lokr=None, lokr_scale=1.0, profile=card.key, decoder="official",
@@ -654,7 +693,7 @@ def bench_run(b: BenchBody):
     if unknown:
         raise HTTPException(400, f"Not installed or cannot Create: {', '.join(unknown)}")
     keys = list(dict.fromkeys(b.models))
-    keys.sort(key=lambda k: (0 if engine.profile == k else 2 if cards[k].backend == "yue2" else 1))
+    keys.sort(key=lambda k: (0 if engine.profile == k else 2 if cards[k].backend in ("yue2", "flash") else 1))
     run = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     jobs = []
     warm = _warmup_model(keys, cards)
@@ -741,6 +780,8 @@ def create(b: CreateBody):
     card = _check_model(b, "create")
     if card.backend == "yue2":
         return _create_yue2(b)
+    if card.backend == "flash":
+        return _create_flash(b)
     rewrite = b.use_lm and b.rewrite_style  # rewriting is a songwriter step: without it, it never happened
     b.instrumental = wants_instrumental("create", b.instrumental, b.lyrics)  # so the library shows it too
     model_style, style, trigger = _sound_style(b)
@@ -787,6 +828,33 @@ def _create_yue2(b: CreateBody):
                                 duration=guess)
         jobs.append(runner.submit(req, meta))
     _remember(b.style, "create", "yue2")  # what was typed, without the BPM the server adds
+    return _queued(jobs)
+
+
+def _flash_request(b: CreateBody, seeds: list) -> flash.FlashRequest:
+    """The form as ACE Music v1 Flash reads it: the style is its description (a BPM in the form goes in as its own
+    setting, not into the text), empty lyrics or Instrumental = an instrumental song, no length = Flash decides."""
+    lyrics = "" if b.instrumental else b.lyrics
+    return flash.FlashRequest(caption=b.style.strip(), lyrics=lyrics, seeds=seeds, duration=b.duration, bpm=b.bpm,
+                              keyscale=b.keyscale.strip(),
+                              expected=flash.expected_seconds(b.duration, lyrics, runner.timing.rates["flash:line_s"]))
+
+
+def _create_flash(b: CreateBody):
+    """A new song with ACE Music v1 Flash (v1.2). It needs a description: it writes its plan from it."""
+    if not b.style.strip():
+        raise HTTPException(400, "ACE Music Flash needs a style: describe the genre, instruments, voice and mood.")
+    b.instrumental = wants_instrumental("create", b.instrumental, b.lyrics)
+    if len(b.style.strip()) + len("" if b.instrumental else b.lyrics) > 4096:  # Flash's own limit (validate_options)
+        raise HTTPException(400, "Style and lyrics together are too long for ACE Music Flash (4,096 characters).")
+    meta = dict({"mode": "create", "style": b.style.strip(), "lyrics": "" if b.instrumental else b.lyrics,
+                 "instrumental": b.instrumental, "bpm": b.bpm, "keyscale": b.keyscale.strip(),
+                 "duration_req": b.duration, "profile": "flash", "decoder": "official"}, **_variant(b))
+    jobs = []
+    for first in _batch_seeds(b.seed, b.batch, b.versions):
+        first = first if first is not None else random.randint(0, 2**31 - 3)  # Flash always gets a seed from us
+        jobs.append(runner.submit(_flash_request(b, [_seed_plus(first, i) for i in range(b.versions)]), meta))
+    _remember(b.style, "create", "flash")
     return _queued(jobs)
 
 
@@ -1362,7 +1430,12 @@ def video_ask(b: VideoAskBody):
 
 
 def _all_looks():
-    return looks_mod.load_all(looks_mod.folders(library.root), own=looks_mod.own_folder(library.root))
+    out = looks_mod.load_all(looks_mod.folders(library.root), own=looks_mod.own_folder(library.root))
+    came = community.installed(library.root)  # v1.2: which of your own looks you added from the community
+    for lk in out.get("looks", []):
+        if lk.get("own") and lk["key"] in came:
+            lk["community"] = True
+    return out
 
 
 @app.get("/api/lyricvideo/looks")
@@ -1412,6 +1485,56 @@ def lyricvideo_look_zip(key: str):
         raise HTTPException(404, "There is no look with that name.")
     return Response(data, media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="{key}.zip"'})
+
+
+# ---------------------------------------------------------------- community looks (v1.2, docs/PLAN-COMMUNITY-LOOKS.md)
+# Only on a click in the page: Browse asks GitHub for the list, Add fetches one zip (size and sha256 checked against the
+# list, then the same import as "Add a look…"). Share makes a link to the repository's form (the browser does the rest)
+# and looks in the list whether the look's folder or name is taken (the list Browse fetched, else it asks for it).
+@app.get("/api/lyricvideo/community")
+def community_list(refresh: bool = False):
+    try:
+        return community.listing(library.root, force=refresh)
+    except community.CommunityError as e:
+        raise HTTPException(502, str(e))
+
+
+@app.get("/api/lyricvideo/community/{key}/preview")
+def community_preview(key: str):
+    try:
+        data, kind = community.preview(key, library.root)
+    except community.CommunityError as e:
+        raise HTTPException(404, str(e))
+    return Response(data, media_type=kind, headers={"Cache-Control": "max-age=3600"})
+
+
+@app.post("/api/lyricvideo/community/{key}")
+def community_add(key: str, replace: bool = False):
+    try:
+        look = community.install(key, library.root, replace=replace)
+    except looks_mod.LookExists as e:
+        raise HTTPException(409, str(e))
+    except (looks_mod.LookError, ValueError) as e:
+        raise HTTPException(400, f"The community look does not pass the studio's check: {e}")
+    except community.CommunityError as e:
+        raise HTTPException(502, str(e))
+    return {"look": {"key": look["key"], "name": look["name"]}, **_all_looks()}
+
+
+@app.get("/api/lyricvideo/community/share/{key}")
+def community_share(key: str):
+    """The form's link for one of your own looks (not the studio's, not one you added from the community)."""
+    own = os.path.join(looks_mod.own_folder(library.root), key)
+    if not looks_mod.KEY_RE.match(key or "") or not os.path.isdir(own):
+        raise HTTPException(404, "Only a look of your own can be shared with the community.")
+    if key in community.installed(library.root):
+        raise HTTPException(400, "This look came from the community: it is in the gallery already.")
+    try:
+        look = looks_mod.check(own, key)
+        return {"url": community.share_link(look), "zip": f"/api/lyricvideo/looks/{key}/zip", "repo": community.REPO_URL,
+                "taken": community.name_taken(key, look["name"])}  # 23 Dec: a name that is taken, said before GitHub
+    except (looks_mod.LookError, community.CommunityError) as e:
+        raise HTTPException(400, str(e))
 
 
 LOST_CARD = "This render lost the graphics card: the page did not report for a while. Render again."

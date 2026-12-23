@@ -157,6 +157,24 @@ button, input, select, textarea { font: inherit; color: inherit; }
   margin-bottom: 16px; }
 .mode-off p { margin: 0 0 12px; color: var(--dim); }
 .licence { display: block; font-size: 12px; color: var(--dim); margin-top: 2px; }
+/* v1.2: community looks (Browse community looks…) */
+.ask-dialog.lv-community { width: min(980px, 94vw); max-height: 88vh; }
+.lv-com-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lv-com-intro { margin: 4px 0 14px; }
+.lv-com-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; overflow-y: auto;
+  max-height: calc(88vh - 140px); padding-right: 4px; }
+.lv-com-card { display: flex; flex-direction: column; gap: 6px; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 10px; padding: 10px; }
+.lv-com-card strong { font-size: 15px; }
+.lv-com-card .chip { align-self: flex-start; margin-top: auto; }
+.lv-com-img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #000; }
+.lv-com-noimg { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 13px; }
+.ask-dialog p.lv-com-note { font-size: 13px; margin: 0; }
+/* v1.2: ACE Music's credit (their licence: legible, never smaller than ordinary secondary text, a clickable link) */
+.credit, .credit-line { font-size: 13px; color: var(--text); }
+.credit-line { display: block; margin-top: 2px; }
+.credit a, .credit-line a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.credit a:hover, .credit-line a:hover { color: var(--text); }
 select[name=preset] { margin-bottom: 8px; }
 .tabpane { display: none; }
 .tabpane.active { display: block; }

@@ -17,6 +17,10 @@
     <button type="button" class="chip" id="open-project" title="Choose a project, notes, export and import">Projects…</button>
   </div>
   <div class="top-right">
+    <!-- v1.2: ACE Music v1 Flash's licence and ACE Music's permission (21 Dec): "ACE Music" linked to acemusic.ai on the
+         screen where music is made or played, in a bar that stays visible, legible (ordinary secondary text or bigger).
+         Shown as long as Flash is installed. -->
+    <span class="credit" id="flash-credit" hidden>Flash model by <a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a></span>
     <!-- M8a: the card right now; click = the hardware panel -->
     <button type="button" class="chip hw-chip" id="hw-chip" title="What your graphics card is doing">Graphics card</button>
     <button type="button" class="chip" id="open-models">Models &amp; settings</button>
@@ -85,7 +89,8 @@
           <option value="scragvae">ScragVAE (other sound)</option>
         </select></label>
     </div>
-    <p class="hint model-hint"><span id="model-hint"></span><span class="licence" id="model-licence"></span></p>
+    <p class="hint model-hint"><span id="model-hint"></span><span class="licence" id="model-licence"></span>
+      <span class="credit-line" id="model-credit" hidden>ACE Music v1 Flash is made by <a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a> (acemusic.ai).</span></p>
     <!-- Sound (LoRA/LoKr), next to the model it belongs to (16 Dec: it used to sit at the bottom of More options).
          One choice for Create and Remix, like the model. -->
     <div class="lokr-box" id="sound-box" hidden></div>
@@ -125,6 +130,7 @@
         </div>
         <textarea name="lyrics" rows="9" placeholder="[Verse]&#10;Your words here&#10;&#10;[Chorus]&#10;…"></textarea>
         <span class="hint" data-field="instrumental">Tags like [Verse], [Chorus], [Bridge] shape the song. Leave empty and tick Instrumental for no vocals.</span>
+        <span class="hint" data-field="flash_note">Flash writes a plan from your style first: describe the genre, instruments, voice and mood. It sings your lyrics in the language you write them in (30 languages). Empty, or Instrumental, = no singing.</span>
         <span class="hint" data-field="lyrics_needed">YuE2 writes its own melody to your words, so it needs lyrics. Tags like [Verse] and [Chorus] mark the parts. The length follows the lyrics (at most 6 minutes).</span>
       </div>
 
@@ -532,6 +538,9 @@
         it; not there? click the ^ arrow next to the clock). Something went wrong? Copy log, then open an issue on the
         Biniru Music Lab page on GitHub (the link is in README.md) and paste it there. Check it first: it can contain
         folder names from this PC.</p>
+      <!-- v1.2: the credits; ACE Music's licence asks for theirs on the about page too -->
+      <p class="credit-line">ACE Music v1 Flash is made by <a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a> (acemusic.ai).
+        Every model, its makers and its licence: THIRD-PARTY-NOTICES.md in the Biniru Music Lab folder.</p>
     </section>
     <section data-mt="settings">
       <h3>This page</h3>

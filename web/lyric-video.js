@@ -1877,7 +1877,7 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
       c.height = Math.round((th * 240) / Math.max(tw, th));
       const txt = make("span", "lv-look-text");
       txt.append(make("span", "lv-opt-label", l.name));
-      if (l.own) txt.append(make("span", "lv-look-by", "added by you"));
+      if (l.own) txt.append(make("span", "lv-look-by", l.community ? "from the community" : "added by you"));
       if (bad) txt.appendChild(make("span", "lv-look-bad", "Switched off"));
       b.append(c, txt);
       if (bad) {
@@ -1891,7 +1891,7 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
     g1.appendChild(gal);
     const about = make("div", "lv-lookabout");
     about.append(make("p", "lv-look-note", look.note || ""),
-      make("p", "lv-look-by", `${look.name} · ${look.author} · ${look.license}${look.own ? " · added by you" : ""}`));
+      make("p", "lv-look-by", `${look.name} · ${look.author} · ${look.license}${look.own ? (look.community ? " · from the community" : " · added by you") : ""}`));
     const acts = make("div", "lv-lookacts");
     // L8: share any look as a zip, remove one of your own: next to the look they act on
     const shareB = make("button", "chip lv-sharelook", `Share “${look.name}” (.zip)`);
@@ -1899,6 +1899,13 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
     shareB.title = "The look as a zip, to give to someone or to start your own from";
     shareB.addEventListener("click", () => download(`/api/lyricvideo/looks/${look.key}/zip`));
     acts.appendChild(shareB);
+    if (look.own && !look.community) {  // v1.2: your own look to the community gallery (through the browser)
+      const comB = make("button", "chip lv-communityshare", "Share with the community…");
+      comB.type = "button";
+      comB.title = "Send this look to the community gallery: the studio saves the zip and opens the form on GitHub";
+      comB.addEventListener("click", () => shareCommunity(look));
+      acts.appendChild(comB);
+    }
     if (look.own) {
       const rmB = make("button", "chip danger lv-removelook", `Remove “${look.name}”…`);
       rmB.type = "button";
@@ -1928,7 +1935,11 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
     aiB.type = "button";
     aiB.title = "A prompt for Claude, ChatGPT or another assistant, with everything it needs to make a look";
     aiB.addEventListener("click", () => lookPrompt());
-    tools.append(pickZip, addB, aiB);
+    const comB = make("button", "chip lv-browselooks", "Browse community looks…");
+    comB.type = "button";
+    comB.title = "Looks other people made and shared (asks GitHub for the list when you click)";
+    comB.addEventListener("click", () => browseCommunity(set));
+    tools.append(pickZip, comB, addB, aiB);
     g1.appendChild(tools);
     if (looksSkipped.length) {  // for makers: why their look is not in the list (with Copy: paste it to the assistant)
       const why = make("details", "lv-skipped");
@@ -2131,6 +2142,10 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
       openAsk({ title: "This look cannot be added", text, cancel: null, error: true, extra: { label: "Copy message", run: copyRun(e.message, text) } });
       return;
     }
+    tookLook(r, set);
+  }
+  // A look came in (a zip, or from the community): the gallery gets it, and it is chosen.
+  function tookLook(r, set) {
     LOOKS = r.looks || [];
     looksSkipped = r.skipped || [];
     looksLoad = Promise.resolve();
@@ -2141,6 +2156,105 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
       if (rd) for (const k of [...rd.looks.keys()]) if (k.startsWith(`${r.look.key}|`)) rd.looks.delete(k);
     }
     set({ look: r.look.key });
+  }
+  // v1.2 (docs/PLAN-COMMUNITY-LOOKS.md): looks other people shared, from the community repository on GitHub. Only on
+  // this click does the studio go out (through its own server: the page itself only talks to the studio); Add checks
+  // the zip against the list's sha256, then the same import and check as "Add a look… (.zip)".
+  async function browseCommunity(set, refresh = false) {
+    let box = document.querySelector("dialog.lv-community");
+    if (!box) {
+      box = make("dialog", "ask-dialog lv-community");
+      box.setAttribute("aria-label", "Community looks");
+      document.body.appendChild(box);
+    }
+    box.innerHTML = "";
+    const head = make("div", "lv-com-head");
+    head.append(make("h2", "", "Community looks"));
+    const close = make("button", "chip", "Close");
+    close.type = "button";
+    close.addEventListener("click", () => box.close());
+    head.append(close);
+    const intro = make("p", "lv-com-intro", "Looks that people made and shared. Asking GitHub for the list…");
+    const grid = make("div", "lv-com-grid");
+    box.append(head, intro, grid);
+    if (!box.open) box.showModal();
+    let r;
+    try {
+      r = await api(`/api/lyricvideo/community${refresh ? "?refresh=true" : ""}`);
+    } catch (e) {
+      intro.textContent = e.message;
+      const again = make("button", "chip", "Try again");
+      again.type = "button";
+      again.addEventListener("click", () => browseCommunity(set, true));
+      intro.after(again);
+      return;
+    }
+    intro.textContent = r.looks.length
+      ? `${r.looks.length} look${r.looks.length > 1 ? "s" : ""} from the community. Click Add to put one in your gallery.`
+      : "No community looks yet. Be the first: choose a look of your own and click “Share with the community…”.";
+    for (const c of r.looks) {
+      const card = make("div", "lv-com-card");
+      if (c.preview) {
+        const img = make("img", "lv-com-img");
+        img.alt = c.name;
+        img.loading = "lazy";
+        img.src = `/api/lyricvideo/community/${encodeURIComponent(c.key)}/preview`;
+        card.append(img);
+      } else {
+        card.append(make("div", "lv-com-img lv-com-noimg", c.name));
+      }
+      card.append(make("strong", "", c.name),
+        make("span", "lv-look-by", `${c.author} · ${c.license}${c.version ? ` · v${c.version}` : ""}`),
+        make("p", "lv-com-note", c.note || ""));
+      const btn = make("button", "chip", c.update ? "Update" : c.added_here ? "✓ Added" : "Add");
+      btn.type = "button";
+      btn.disabled = c.added_here && !c.update;
+      btn.addEventListener("click", () => addCommunity(c, set, btn));
+      card.append(btn);
+      grid.append(card);
+    }
+  }
+  async function addCommunity(c, set, btn, replace = false) {
+    btn.disabled = true;
+    btn.textContent = "Adding…";
+    let r;
+    try {
+      r = await api(`/api/lyricvideo/community/${encodeURIComponent(c.key)}${replace || c.update ? "?replace=true" : ""}`,
+        { method: "POST", json: {} });
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = c.update ? "Update" : "Add";
+      if (e.status === 409 && !replace) {
+        if (await askConfirm("Replace your look?", `${e.message} Put the community look “${c.name}” in its place? Your own one is gone after this.`,
+          { ok: "Replace", cancelLabel: "Keep mine" })) {
+          await addCommunity(c, set, btn, true);
+        }
+        return;
+      }
+      openAsk({ title: "This look cannot be added", text: `Nothing was added. ${e.message}`, cancel: null, error: true });
+      return;
+    }
+    btn.textContent = "✓ Added";
+    tookLook(r, set);
+  }
+  // v1.2: your own look to the community: the studio saves the zip and opens the repository's form in the browser,
+  // with the name, your name and the licence filled in. No GitHub key in the studio: you send it in yourself.
+  async function shareCommunity(look) {
+    let r;
+    try { r = await api(`/api/lyricvideo/community/share/${encodeURIComponent(look.key)}`); } catch (e) { showError(e.message); return; }
+    const ok = await openAsk({
+      title: `Share “${look.name}” with the community`,
+      text: (r.taken ? `⚠ ${r.taken}\n\n` : "")  // a name that is taken: said here, not only after the form
+        + "1. Click “Save the zip”.\n"
+        + "2. Click “Open GitHub”: the form opens in your browser, with the name, your name and the licence filled in.\n"
+        + "3. Drag the zip into “The look (.zip)”, tick the rules and click Submit.\n\n"
+        + "You need a free GitHub account. A check runs at once (the same as “Add a look…”), then a person looks at it. "
+        + "Once accepted, everyone can add it from Browse community looks… and from musiclab.biniruprojects.com/looks.\n\n"
+        + "Only share a look you made yourself (alone or with AI), without brand names, logos or real people. Everyone "
+        + `may then use it under its licence (${look.license}).`,
+      ok: "Open GitHub", cancel: "Cancel",
+      extra: { label: "Save the zip", run: () => download(r.zip) } });
+    if (ok) window.open(r.url, "_blank", "noopener");
   }
   // A prompt for an AI assistant (Claude, ChatGPT, Gemini, a local model) with everything it needs to make a look: the
   // format, the settings and the rules (web/look-prompt.md: the format app/looks.py checks; a test keeps them together).
@@ -2157,9 +2271,11 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
     }
     await openAsk({
       title: "Make a look with AI",
+      // 23 Dec: ChatGPT and Claude in the browser can make a zip with the files in it, so the prompt asks for the zip
+      // itself now (web/look-prompt.md, ANSWER): no saving files one by one in Notepad.
       text: "Copy this prompt into Claude, ChatGPT or another assistant and say what you would like (or “free choice”). "
-        + "It answers with the files of a look: put them in a folder, make a zip of it and press “Add a look… (.zip)”. "
-        + "Tip: ChatGPT can make the zip itself: ask it “give me the look as a .zip file”. "
+        + "It makes the look as a zip file: download it and press “Add a look… (.zip)”. "
+        + "An assistant that cannot make files gives the files as text instead, and says how to zip them. "
         + "If something is wrong, the studio says what: paste that back into the assistant.",
       copy: text, ok: "Close", cancel: null,
       extra: { label: "Copy the prompt", primary: true, run: async (_, say) => {
