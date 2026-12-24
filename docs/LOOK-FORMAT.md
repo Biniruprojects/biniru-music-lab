@@ -178,7 +178,7 @@ The prompt is [web/look-prompt.md](../web/look-prompt.md); a test checks that it
 
 ## Sharing and installing a look
 
-- **Share:** in the Lyric Video tab, choose a look and press **Share “…” (.zip)**. You get the look's folder as a zip:
+- **Save as a zip:** in the Lyric Video tab, choose a look and press **Save “…” as a zip**. You get the look's folder as a zip:
   `look.json`, its `.glsl` files and a licence or readme text if there is one. That works for the studio's own looks
   too, so you can start your own from one of them.
 - **Install:** press **Add a look… (.zip)** and choose the zip. The studio checks it like every look and says what is

@@ -129,7 +129,7 @@ let askChain = Promise.resolve();
 // A field with multiline: true is a text box (L1: lyrics to paste). extra: one more button, { label, run(fields, say) },
 // that can fill the fields (fields = name -> the input) and say something in the window (L1: Find on LRCLIB).
 function openAsk({ title = "", text = "", fields = [], ok = "OK", cancel = "Cancel", danger = false, copy = null, error = false,
-  extra = null }) {
+  extra = null, link = null }) {
   const run = () => new Promise((resolve) => {
     $("#ask-title").textContent = title;
     $("#ask-title").hidden = !title;
@@ -151,6 +151,17 @@ function openAsk({ title = "", text = "", fields = [], ok = "OK", cancel = "Canc
       box.appendChild(lab);
       return { f, inp };
     });
+    if (link) {  // 1.2.1: { href, label }, opens in a new tab (Flash: ACE Music's newest licence)
+      const p = document.createElement("p");
+      p.className = "ask-link";
+      const a = document.createElement("a");
+      a.href = link.href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = link.label;
+      p.appendChild(a);
+      box.appendChild(p);
+    }
     let area = null;
     if (copy != null) {
       area = document.createElement("textarea");
@@ -377,15 +388,24 @@ function syncMode() {
     const other = cardOfModel(mode.use);
     // Final review B7 (19 Dec): without YuE2 Cover said "That needs YuE2" and nothing more: a dead end
     const noYue = !other && mode.use === "yue2";
-    $("#mode-off-why").textContent = mode.why + (noYue ? " YuE2 is not installed yet: install it under Models & settings › Models." : "");
+    // U2 (1.2.1): with only Flash, Remix said "use ACE-Step for that" without a button (the same dead end as B7)
+    const noAce = !other && !none && !!mode.use && mode.use !== "yue2";
+    $("#mode-off-why").textContent = mode.why + (noYue ? " YuE2 is not installed yet: install it under Models & settings › Models." :
+      noAce ? " ACE-Step is not installed yet: it comes with the starter pack (10.1 GB)." : "");
     const btn = $("#mode-off-use");
-    btn.hidden = !other && !none && !noYue;
+    btn.hidden = !other && !none && !noYue && !noAce;
     btn.dataset.model = other ? other.key : "";
+    btn.dataset.need = noYue ? "yue2" : "ace";
     if (other) btn.textContent = `Use ${other.group === other.label ? other.label : `${other.group} ${other.label}`}`;
-    else if (none) btn.textContent = "Download the starter pack";
+    else if (none || noAce) btn.textContent = "Download the starter pack";
     else if (noYue) btn.textContent = "How to add YuE2";
   }
   applyFields(createForm, (card.modes && card.modes.create && card.modes.create.fields) || []);
+  // U7 (1.2.1): the Length slider goes as far as the chosen model can, like Remix and Cover follow the model: Flash
+  // 10:00, ACE-Step 8:00. A longer length moves back to the end of the slider (the browser does that itself).
+  const dur = createForm.elements.duration;
+  const longest = String(((card.modes || {}).create || {}).max_seconds || 480);
+  if (dur.max !== longest) { dur.max = longest; dur.dispatchEvent(new Event("input")); }
 }
 function applyFields(form, fields) {
   const want = new Set(fields);
@@ -402,7 +422,7 @@ function chooseModel(key) {
 $("#mode-off-use").addEventListener("click", (e) => {
   const key = e.currentTarget.dataset.model;
   if (key) chooseModel(key);
-  else if (!models().length) openModels("Download the starter pack below to start making music. You can close this panel: the download goes on, and the top right shows how far it is.", "models");
+  else if (e.currentTarget.dataset.need !== "yue2") openModels(`${models().length ? "Remix needs ACE-Step: download the starter pack below (10.1 GB)." : "Download the starter pack below to start making music."} You can close this panel: the download goes on, and the top right shows how far it is.`, "models");
   else openModels("Cover and YuE2 songs need YuE2 and SheetSage2: click Install at YuE2 below (15 GB). Installed it yourself somewhere else? Fill in its folder under Settings › Paths, then Restart.", "models");
 });
 modelSelect.addEventListener("change", () => { store.set("ace.model", modelSelect.value); syncModel(); createBudget(); checkFit(); });
@@ -1956,6 +1976,7 @@ async function useRecipe(m) {
     } else {
       f.auto_length.checked = !b.duration;
       if (b.duration) f.duration.value = b.duration;
+      if (b.duration > Number(f.duration.max)) lost.push(`this model makes at most ${fmtTime(f.duration.max)}, so the length is ${fmtTime(f.duration.max)} instead of ${fmtTime(b.duration)}`);
       f.auto_length.dispatchEvent(new Event("change"));
       f.bpm.value = b.bpm ?? "";
       f.keyscale.value = b.keyscale || "";
@@ -3138,7 +3159,8 @@ $$("[data-save-style]").forEach((b) => b.addEventListener("click", async () => {
 // ------------------------------------------------------------------ Models & settings (M3)
 // 17 Dec: a panel in the library's place, no longer a window over the page (showSide / closeSide).
 const modelsPanel = $("#models-panel");
-const GROUPS = { starter: "Needed first", music: "Music models", training: "For training your own sound",
+// U1 (1.2.1): "Needed first" read as needed for everything, while Flash installs without it
+const GROUPS = { starter: "Needed first for ACE-Step", music: "Music models", training: "For training your own sound",
   songwriter: "Songwriters", decoder: "Decoders" };
 const PATH_LABELS = { ace_root: "ACE-Step 1.5 folder", yue_home: "YuE2 folder", models_root: "Models folder",
   loras_dir: "Own sounds folder", library: "Library (your songs)" };
@@ -3389,7 +3411,8 @@ async function yueInstall() {
   const ok = await askConfirm("Install YuE2 and SheetSage2?",
     "About 15 GB to download and 15 GB on disk, in the music engine folder (AppData\\Local\\BiniruMusicLab); up to "
     + "27 GB when ACE-Step was not installed by Biniru Music Lab. It "
-    + "takes a while. You can close this panel and go on making music meanwhile.\n\n" + YUE_LICENCE
+    + "takes a while. You can close this panel meanwhile. Songs you add wait in line until it is done: its last step "
+    + "tests YuE2 on the graphics card.\n\n" + YUE_LICENCE
     + "\n\nBy clicking Install you accept these licences.", { ok: "Install" });
   if (!ok) return;
   try { await api("/api/yue2/install", { json: {} }); } catch (e) { showError(e.message); }
@@ -3408,7 +3431,9 @@ const flashRunning = (r) => !!(r && r.flash && r.flash.install && r.flash.instal
 function flashRow(fl) {
   const inst = fl.install || {};
   const row = modelRow({ key: "flash", label: "ACE Music v1 Flash", license: "Community License",
-    what: "Create: songs from a style, sung in 30 languages or instrumental, up to 10 minutes. It writes a plan for the song first.",
+    // U1 (1.2.1): why you would pick it. "Top model" = ACE Music v1 itself (their model card); no claim that it sings
+    // other languages better: ACE-Step 1.5 says 50+ languages, Flash 30.
+    what: "ACE Music's top model, ACE Music v1, in the edition made to run on your own PC. Create: songs from a style, sung in 30 languages or instrumental, up to 10 minutes. Works without the starter pack.",
     size_gb: 0, installed: fl.available, group: "flash" }, true);
   const facts = $(".mfacts", row);
   facts.textContent = fl.available ? `Folder: ${fl.home} · ACE Music v1 Flash Community License · made by `
@@ -3450,13 +3475,16 @@ async function flashInstall() {
     title: "Install ACE Music v1 Flash?",
     text: "ACE Music v1 Flash is a song model made by ACE Music (acemusic.ai). They allow it in Biniru Music Lab "
       + "because Biniru Music Lab is free and makes everything on your own PC.\n\n"
-      + "About 13 GB to download and 16 GB on disk, in the music engine folder (AppData\\Local\\BiniruMusicLab). The "
-      + "weights come straight from ACE Music's own page on Hugging Face. The last step makes a short test song: the "
-      + "first time, that takes a few minutes. You can close this panel and go on making music meanwhile.\n\n"
+      + "About 13 GB to download and 16 GB on disk (24 GB free while it installs), in the music engine folder "
+      + "(AppData\\Local\\BiniruMusicLab). The weights come straight from ACE Music's own page on Hugging Face. The "
+      + "last step makes a short test song: the first time, that takes a few minutes. You can close this panel "
+      + "meanwhile. Songs you add wait in line until it is done: the test song needs the whole graphics card.\n\n"
       + "The weights come with the ACE Music v1 Flash Community License and its Acceptable Use Policy (Exhibit A), "
       + "below. In short: you may use the songs you make, also commercially; not to train other AI models; not to "
       + "imitate a real singer without their consent. Above USD 500,000 revenue a year you need a licence from ACE "
-      + "Music.\n\nBy clicking Install you accept the Community License and the Acceptable Use Policy below.",
+      + "Music.\n\nBy clicking Install you accept the Community License and the Acceptable Use Policy below. ACE Music "
+      + "may update them: the newest version is always on their Hugging Face page.",
+    link: licence.latest ? { href: licence.latest, label: "The newest licence, on ACE Music's Hugging Face page" } : null,
     copy: licence.text, ok: "Install", cancel: "Cancel" });
   if (!ok) return;
   try { await api("/api/flash/install", { json: {} }); } catch (e) { showError(e.message); }
@@ -3469,6 +3497,42 @@ async function flashStop() {
 }
 
 let lastModels = null;
+// U5 (1.2.1): the end of an install, done or failed, happened in silence: the window says "close this panel and go on
+// making music", and then the pill only went back to its usual text. Now the studio says it, in its own window, with
+// the chime and the Windows notification when those are on (like a finished line). Stopped by the user: nothing.
+function installEnded(which, inst, available) {
+  const name = which === "flash" ? "ACE Music v1 Flash" : "YuE2";
+  if (inst.state === "stopped") return;
+  const failed = inst.state === "error";
+  let ask;
+  if (failed) {
+    ask = { title: `The ${name} install stopped`, ok: "Open Models", cancel: "Close", error: true,
+      text: `${inst.error || "Something went wrong."}\n\nModels & settings › Models shows where it stopped. Click Continue install there: it goes on from that point.` };
+  } else if (available && which === "flash") {
+    ask = { title: `${name} is installed`, ok: "Use it now", cancel: "Later",
+      text: "You can make songs with it now: it is in the Model list (top left)." };
+  } else if (available) {
+    ask = { title: `${name} is installed`, ok: "OK", cancel: null,
+      text: "Cover a song works now, and YuE2 is in the Model list (top left)." };
+  } else {
+    ask = { title: `${name} is installed`, ok: "Restart now", cancel: "Later",
+      text: "Restart Biniru Music Lab to use it." };
+  }
+  if (pageSet.sound) chime();
+  if (pageSet.notify && "Notification" in window && Notification.permission === "granted" &&
+      (document.hidden || !document.hasFocus())) {
+    try {
+      const n = new Notification(`Biniru Music Lab: ${ask.title}`, { body: ask.text.split("\n")[0], tag: `ace-install-${which}` });
+      n.onclick = () => { window.focus(); n.close(); };
+    } catch (_) { /* a notification that fails is not worth an error */ }
+  }
+  openAsk(ask).then((yes) => {
+    if (!yes) return;
+    if (failed) openModels("", "models");
+    else if (ask.ok === "Use it now") chooseModel("flash");
+    else if (ask.ok === "Restart now") stopStudio("restart");
+  });
+}
 // Final review A6 (19 Dec): this stopped when the panel closed, so a download that ended later never reached the Model
 // list (empty until a reload) nor the Sound list. Now it follows every download to its end, panel open or not; with
 // the panel closed only the top-right pill shows it. J6: a one-off call no longer clears the flag of the running loop
@@ -3507,6 +3571,8 @@ async function pollModels(once = false) {
         // Flash in the engine folder needs no restart (its folder is known from the start): straight into the Model list
         if (wasFlash) fillModels(true);
         if (!modelsPanel.hidden) renderModels(r);
+        if (wasFlash && !flashRunning(r)) installEnded("flash", r.flash.install || {}, !!(state.status.flash || {}).available);
+        if (wasYue && !yueRunning(r)) installEnded("yue2", r.yue2_install || {}, !!(state.status.cover || {}).available);
       }
       if (once || !(running || soundRunning(r) || yueRunning(r) || flashRunning(r))) break;
       await sleep(modelsPanel.hidden ? 3000 : 1000);
@@ -3524,15 +3590,15 @@ function renderModels(r) {
     if (!items.length) continue;
     box.insertAdjacentHTML("beforeend", `<div class="mgroup">${esc(title)}</div>`);
     items.forEach((m) => box.appendChild(modelRow(m, starterOk)));
+    if (g === "music" && r.flash) {  // U1 (1.2.1): Flash is a music model too, not something under YuE2 at the bottom
+      box.insertAdjacentHTML("beforeend", `<div class="mgroup">ACE Music</div>`);
+      box.appendChild(flashRow(r.flash));
+    }
   }
   const yue = state.status && state.status.cover;
   if (yue) {
     box.insertAdjacentHTML("beforeend", `<div class="mgroup">YuE2</div>`);
     box.appendChild(yueRow(yue, r.yue2_install || {}));
-  }
-  if (r.flash) {
-    box.insertAdjacentHTML("beforeend", `<div class="mgroup">ACE Music</div>`);
-    box.appendChild(flashRow(r.flash));
   }
   const lr = $("#lora-rows");
   lr.innerHTML = r.loras.length ? "" : `<li class="dim">None found yet.</li>`;
@@ -4791,6 +4857,9 @@ watchStudio();
 // The pill top right. UX-review 18 Dec: it said "Ready" in green on a fresh install that had only YuE2 (while Models &
 // settings showed a red ✗ for the starter pack), and also while a job was running. The tab title shows the job too.
 const downloading = () => lastModels && lastModels.items.find((i) => i.download && i.download.state === "running");
+// U2 (1.2.1): Flash alone is enough to make music (sung or instrumental): no orange "get the starter pack" pill and no
+// Models panel at every start. Only Remix needs ACE-Step, and the Remix tab says so with its own button.
+const flashOnly = (s) => !!(s && !s.ace_installed && s.flash && s.flash.available);
 function paintPill() {
   const s = state.status;
   const pill = $("#model-status");
@@ -4810,11 +4879,12 @@ function paintPill() {
     set(`Installing YuE2… step ${y.step || 0} of ${y.steps || 8}`, "busy", "Models & settings › Models shows the details.");
   } else if (flashRunning(lastModels)) {
     const f = lastModels.flash.install;
-    set(`Installing ACE Music Flash… step ${f.step || 0} of ${f.steps || 7}`, "busy", "Models & settings › Models shows the details.");
+    set(`Installing ACE Music v1 Flash… step ${f.step || 0} of ${f.steps || 7}`, "busy", "Models & settings › Models shows the details.");
   } else if (!s.ace_installed && !s.models.length) set("No model installed yet", "bad");
-  else if (!s.ace_installed) set("No ACE-Step yet · get the starter pack", "warn",
+  else if (!s.ace_installed && !flashOnly(s)) set("No ACE-Step yet · get the starter pack", "warn",
     "No ACE-Step model yet: Create without singing and Remix need it. Models & settings › starter pack.");
-  else if (s.ready) set("Ready · runs on this PC only", "ready");
+  else if (s.ready) set("Ready · runs on this PC only", "ready",
+    flashOnly(s) ? "Remix needs an ACE-Step model: Models & settings › Models › starter pack." : "");
   else set("Loading models…", "");
   const pct = run ? `${Math.round((run.progress || 0) * 100)} % · ` : "";
   document.title = `${pct}Biniru Music Lab`;
@@ -4839,7 +4909,10 @@ async function refreshStatus() {
       if (pj && pj.settings && pj.settings.forms) applySettings(pj.settings); else restoreForms();
       checkFit();   // M8a: the model is chosen now
       renderLibrary();  // model names for the cards came with this status
-      if (!s.ace_installed) {  // a fresh install: say what to do first instead of an empty model chooser
+      // U5 (1.2.1): an install or download that runs since before this page (a reload): follow it, so the pill shows
+      // it and its end is told
+      if (s.downloading || [s.cover, s.flash].some((x) => x && x.install && x.install.state === "running")) pollModels();
+      if (!s.ace_installed && !flashOnly(s)) {  // a fresh install: say what to do first instead of an empty model chooser
         openModels("No ACE-Step model is installed yet. Download the starter pack below (10.1 GB) to start making music.");
       }
     }

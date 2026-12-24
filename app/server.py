@@ -71,19 +71,38 @@ downloads = Downloads()
 sound_downloads = sounds.SoundDownloads(SETTINGS["loras_dir"])  # M12: one sound at a time, next to the models
 yue2_install = YueInstall()  # 19 Dec: YuE2 + SheetSage2 installed from the page (install\install_yue2.py)
 flash_install = FlashInstall()  # v1.2: ACE Music v1 Flash, the same way (install\install_flash.py)
+# 1.2.1 (review C1): while an install runs, jobs and lyric videos wait (its last step is a test song on the card)
+runner.install_hold = lambda: next((i.name for i in (flash_install, yue2_install) if i.running()), None)
 app = FastAPI(title=NAME, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+def _card_free_for_install() -> None:
+    """Before an install starts (1.2.1, review C1): nothing may make music on the card, and every model lets go of it,
+    so the install's test song has the whole card (Flash assumes it does)."""
+    running = [j for j in runner.jobs.values() if j.state == "running"]
+    if running or card_hold.busy():
+        what = f"“{running[0].title}”" if running else "a lyric video"
+        raise HTTPException(409, f"The graphics card is making {what}. Start the install when it is ready: songs you "
+                                 "add meanwhile wait until the install is done.")
+    for b in runner.backends:
+        b.release_gpu()
 
 # Only the studio's own page may use the studio (final review, 19 Dec 2026). Without this, any website could:
 # - point its own name at 127.0.0.1 (DNS rebinding) and then read and change everything, settings included;
 # - post a plain form at Quit, Empty trash or a 20 GB download, which needs no rebinding at all.
-# Three checks, in this order:
+# Four checks, in this order:
 # 1. The Host must be 127.0.0.1 or localhost. That stops rebinding: the browser then sends the other site's name.
 # 2. Every request that changes something carries the header X-Music-Lab: 1. Other sites cannot add it, because a
 #    browser first asks the server for permission, and this server never gives it (no CORS).
 # 3. If an Origin is sent, it must be this studio itself.
+# 4. (1.2.1) /api/ only answers the studio's own page or the address bar: a browser says where a request comes from
+#    (Sec-Fetch-Site). Without this, a picture or a link on another website could make the studio go online by itself
+#    (search sounds on HuggingFace, fetch the community list) with a plain GET. No such header = not a browser (the
+#    icon by the clock): that goes on as before.
 # Every answer also says: never show this inside another site's frame, and never load scripts from elsewhere.
 HOSTS = ("127.0.0.1", "localhost")
 GUARD_HEADER = "x-music-lab"
+FETCH_SITES = ("same-origin", "none")  # check 4: the page itself, or typed in the address bar
 MAX_BODY = 4 * 1024 ** 3  # B2: no request is larger (an import of several files, each at most library.MAX_BYTES)
 SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 PAGE_HEADERS = [
@@ -118,6 +137,8 @@ class Guard:
         if host.rsplit(":", 1)[0].lower() not in HOSTS:
             return await _refuse("it did not come from this PC's own address "
                                  f"(open http://127.0.0.1:{PORT} instead).")(scope, receive, send)
+        if scope.get("path", "").startswith("/api/") and head.get("sec-fetch-site", "none").lower() not in FETCH_SITES:
+            return await _refuse("it came from another website.")(scope, receive, send)
         if scope["method"] not in SAFE_METHODS:
             if head.get(GUARD_HEADER) != "1":
                 return await _refuse("it did not come from the studio's own page.")(scope, receive, send)
@@ -188,7 +209,7 @@ class Common(BaseModel):
 
 
 class CreateBody(Common):
-    duration: Optional[float] = Field(None, ge=10, le=480)
+    duration: Optional[float] = Field(None, ge=10, le=600)  # the longest of all models; create() checks the chosen one
     use_lm: bool = True
     rewrite_style: bool = False
     versions: int = Field(2, ge=1, le=2)
@@ -414,13 +435,17 @@ def flash_license():
     text = flash_license_text()
     if not text:
         raise HTTPException(404, "The licence text is missing from the install folder.")
-    return {"text": text, "url": f"https://huggingface.co/{flash.HF_REPO}/blob/{flash.HF_REVISION}/LICENSE"}
+    # url: the text shown (the weights' revision); latest: the newest one (1.2.1: ACE Music may revise the AUP, §5.1)
+    return {"text": text, "url": f"https://huggingface.co/{flash.HF_REPO}/blob/{flash.HF_REVISION}/LICENSE",
+            "latest": f"https://huggingface.co/{flash.HF_REPO}/blob/main/LICENSE"}
 
 
 @app.post("/api/flash/install")
 def flash_install_start():
     """ACE Music v1 Flash (v1.2): about 12 GB, in the engine folder. The page shows the licence and the Acceptable
     Use Policy first; the weights come from ACE Music's own Hugging Face page."""
+    if not flash_install.running():
+        _card_free_for_install()
     try:
         return flash_install.start()
     except ValueError as e:
@@ -435,6 +460,8 @@ def flash_install_stop():
 @app.post("/api/yue2/install")
 def yue2_install_start():
     """YuE2 + SheetSage2 (19 Dec): about 15 GB, in the engine folder. The page shows the licence first."""
+    if not yue2_install.running():
+        _card_free_for_install()
     try:
         return yue2_install.start()
     except ValueError as e:
@@ -778,6 +805,10 @@ def create(b: CreateBody):
     if not b.style.strip() and not (b.lyrics.strip() and not b.instrumental):
         raise HTTPException(400, "Write a style or some lyrics first.")
     card = _check_model(b, "create")
+    longest = card.modes["create"].max_seconds  # U7 (1.2.1): Flash makes 10 minutes, ACE-Step 8
+    if b.duration and longest and b.duration > longest:
+        raise HTTPException(400, f"{card.label} makes songs of at most {longest // 60} minutes. Make the length "
+                                 f"shorter, or switch Length to Auto.")
     if card.backend == "yue2":
         return _create_yue2(b)
     if card.backend == "flash":
@@ -1454,6 +1485,7 @@ def lyricvideo_look_import(replace: bool = False, file: UploadFile = File(...)):
     try:
         tmp = _save_upload(file, ".zip")
         look = looks_mod.import_zip(tmp, library.root, replace=replace)
+        community.forget(library.root, look["key"])  # 1.2.1: a zip of your own is yours, not the community's
     except looks_mod.LookExists as e:
         raise HTTPException(409, str(e))
     except (looks_mod.LookError, ValueError) as e:
@@ -1469,6 +1501,7 @@ def lyricvideo_look_remove(key: str):
     """L8: remove one of your own looks (the studio's own cannot be removed)."""
     try:
         looks_mod.remove(library.root, key)
+        community.forget(library.root, key)  # 1.2.1: a later look of your own with that name is not "community"
     except looks_mod.LookBusy as e:  # a file of it is open: nothing was changed (1.1.1)
         raise HTTPException(409, str(e))
     except (looks_mod.LookError, FileNotFoundError):
@@ -1521,7 +1554,7 @@ def community_add(key: str, replace: bool = False):
     return {"look": {"key": look["key"], "name": look["name"]}, **_all_looks()}
 
 
-@app.get("/api/lyricvideo/community/share/{key}")
+@app.get("/api/lyricvideo/share/{key}")  # 1.2.1 (C13): not under community/{key}, so no name of a look collides
 def community_share(key: str):
     """The form's link for one of your own looks (not the studio's, not one you added from the community)."""
     own = os.path.join(looks_mod.own_folder(library.root), key)

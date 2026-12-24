@@ -19,6 +19,7 @@ class Mode:
     why: str = ""
     use: str = ""                                     # model key to suggest when not ok
     fields: tuple = ()                                # form fields this model uses in this mode (data-field names)
+    max_seconds: int = 0                              # the longest song it makes here (0 = it has no Length field)
 
 
 @dataclass

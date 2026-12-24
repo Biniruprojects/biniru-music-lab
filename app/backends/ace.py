@@ -30,6 +30,7 @@ STAGES = (  # ACE-Step progress text -> what the page says
 # UX-review 18 Dec: the page text read like a test log; the measurement stays in this comment and in docs/BOUWPLAN.md
 COVER_WHY = "A cover keeps the melody of a song and sings it in a new style. That needs YuE2: ACE-Step changes the tune."
 CREATE_FIELDS = ("length", "bpm", "key", "seed", "songwriter", "lokr", "budget", "instrumental", "versions", "batch")
+MAX_SECONDS = 480  # the Length slider of Create goes to 8:00 for ACE-Step (Flash: 10:00, app/flash.py)
 REMIX_FIELDS = ("method", "seed", "lokr", "budget", "instrumental")
 
 
@@ -68,7 +69,7 @@ class AceBackend(Backend):
             out.append(ModelCard(
                 key=d.key, backend=self.key, label=d.label, group="ACE-Step", hint=d.hint, available=ok,
                 missing="" if ok else "Not downloaded (Models & settings).", license="MIT",
-                modes={"create": Mode(True, fields=CREATE_FIELDS),
+                modes={"create": Mode(True, fields=CREATE_FIELDS, max_seconds=MAX_SECONDS),
                        "cover": Mode(False, COVER_WHY, use="yue2"),
                        "remix": Mode(True, fields=REMIX_FIELDS)},
                 lokr=any(d.family in s["fits"] for s in sounds), default_versions=2, family=d.family))

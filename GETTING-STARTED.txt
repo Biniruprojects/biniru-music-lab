@@ -62,7 +62,9 @@ Top left it says  Model . Only the models you downloaded are in the list.
 - XL best (slower)       = the best quality, the slowest.
 - Base, XL base          = for training your own sound. Slow.
 - YuE2                   = sings English (or Mandarin). Only there if you installed it.
-- ACE Music v1 Flash     = sings in 30 languages, or no singing. Made by ACE Music (acemusic.ai).
+- ACE Music v1 Flash     = the top model of ACE Music (acemusic.ai), made to run on your PC.
+                           Sings in 30 languages, or no singing. Up to 10 minutes.
+                           Works without the starter pack.
                            Only there if you installed it (see GET ACE MUSIC FLASH).
 Under the model it says how fast it is and what its licence is.
 More models: click  Models & settings , click  Models .
@@ -90,7 +92,9 @@ MAKE A NEW SONG
 GET ACE MUSIC FLASH (once)
 --------------------------
 ACE Music v1 Flash is a song model made by ACE Music (acemusic.ai).
+It is their top model, ACE Music v1, in the edition made to run on your own PC.
 It sings in 30 languages. It can also make music without singing.
+You do not need the starter pack for it.
 1. Click  Models & settings  (top right), then  Models .
 2. At  ACE Music v1 Flash , click  Install (13 GB) .
 3. Read the licence. It is long: scroll in the box.
@@ -98,10 +102,11 @@ It sings in 30 languages. It can also make music without singing.
    You may not use them to train other AI.
    You may not copy the voice of a real singer.
 4. Click  Install .
-5. Wait. The bar shows each step. You may click  Close  and make music meanwhile.
+5. Wait. The bar shows each step. You may click  Close  meanwhile.
    The last step makes a short test song. The first time that takes a few minutes.
-6. Done? Click  Restart now .
-7. Now  ACE Music v1 Flash  is in the  Model  list.
+   Songs you make meanwhile wait in line: the test song needs the whole graphics card.
+6. Done? The row says  ✓ Installed . Now  ACE Music v1 Flash  is in the  Model  list.
+   (Does it say  Restart now ? Click it.)
 
 MAKE A SONG WITH FLASH
 1. At  Model , choose  ACE Music v1 Flash .
@@ -136,7 +141,8 @@ No YuE2 yet? Get it once, like this:
   b. At  YuE2 + SheetSage2 , click  Install (15 GB) .
   c. Read the licence (the weights are for non-commercial use, with a permission for creators like you).
      Click  Install .
-  d. Wait. The bar shows each step. You may click  Close  and make music meanwhile.
+  d. Wait. The bar shows each step. You may click  Close  meanwhile.
+     Songs you make meanwhile wait in line: the last step tests YuE2 on the graphics card.
   e. Done? Click  Restart now . Cover a song works after that.
 1. Click  Cover a song  (top left).
 2. Step 1 - The song: drag an mp3 or wav into the big box.
@@ -233,7 +239,8 @@ A word comes too early or too late?
 1. Click the word in the timing at the bottom.
 2. Drag it to the right place. Or press the arrow keys.
 3. Double-click it to hear it. It saves by itself.
-More looks: click  Add a look... (.zip)  for a look someone shared,
+More looks: the buttons are right above the looks.
+Click  Add a look... (.zip)  for a look someone shared,
 or  Make a look with AI...  to let ChatGPT or Claude make one:
 1. Click  Copy the prompt .
 2. Paste it in ChatGPT or Claude. Say what you want, or "free choice".
@@ -247,8 +254,9 @@ SHARE YOUR OWN LOOK
 1. Choose your look in the gallery.
 2. Click  Share with the community... .
    Is the name taken already? The window says so at the top. Give your look a name of its own first.
-3. Click  Save the zip . Then click  Open GitHub .
-4. In the form that opens: drag the zip into  The look (.zip) . Tick the rules. Click  Submit .
+3. Click  Save the zip and open GitHub . The zip goes to your Downloads folder.
+4. In the form that opens: drag the zip into  The look (.zip) . Tick the rules. Click  Create .
+   What you send is public on GitHub: the look, your GitHub name and the maker's name.
    You need a free GitHub account.
 5. A check runs at once. Then a person looks at it. After that, everyone can add it.
 
@@ -274,11 +282,21 @@ Everything that removes something for good asks first.
 
 A NEW VERSION
 -------------
-Your songs, models and settings stay. Do it like this:
+Your songs, models and settings stay. "Your folder BiniruMusicLab" is the folder with
+Start-BiniruMusicLab.bat in it. Do it like this:
 1. Stop the studio first (see STOP).
-2. Unpack the new version into the SAME folder as the old one.
-3. Windows asks what to do with files that are already there? Click  Replace the files in the destination .
-4. Double-click  Start-BiniruMusicLab.bat
+2. Download the new  BiniruMusicLab.zip  (musiclab.biniruprojects.com, the button  Download ).
+3. Right-click the zip. Click  Extract All... .
+4. Click  Browse...  and choose the folder in which you SEE your folder BiniruMusicLab.
+   Not your folder BiniruMusicLab itself: the folder one level up.
+5. Click  Extract .
+6. Windows asks what to do with files that are already there? Click  Replace the files in the destination .
+7. Double-click  Start-BiniruMusicLab.bat  in your folder BiniruMusicLab.
+8. In the page, press  Ctrl+F5  once.
+Clicked the wrong folder?
+- Is there now a folder BiniruMusicLab next to Start-BiniruMusicLab.bat? Nothing is lost.
+  That folder holds only the new version, not your songs. Delete that one folder.
+  Then do steps 3 to 6 again, and choose the folder one level up.
 Never delete these, they are yours:
 - the folder  library        (your songs)
 - the folder  models         (the downloaded models, 10 GB or more)
@@ -292,7 +310,7 @@ REMOVE BINIRU MUSIC LAB
 -----------------------
 1. Stop the studio first (see STOP).
 2. Open the folder  install  in this folder.
-3. Double-click  Uninstall.bat  and press  Y . That removes the music engine (about 12 GB).
+3. Double-click  Uninstall.bat  and press  Y . That removes the music engine (about 12 GB; with YuE2 and Flash up to 43 GB).
 4. Want to keep your songs? Copy the folder  library  somewhere else.
 5. Delete this whole folder.
 
@@ -344,7 +362,7 @@ CLICKED WRONG?
   Still stuck? The file  logs\install.log  says what happened. Attach it when you ask for help.
 - Clicked Stop while YuE2 installed, or the studio closed?
   Click  Continue install  at YuE2 (Models & settings, Models). What came in is kept.
-- Clicked Stop while ACE Music Flash installed, or the studio closed?
+- Clicked Stop while ACE Music v1 Flash installed, or the studio closed?
   Click  Continue install  at ACE Music v1 Flash (Models & settings, Models). What came in is kept.
 - The first Flash song takes long?
   That is normal the very first time: your graphics card learns Flash once. After that it is quick.

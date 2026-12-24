@@ -6,8 +6,8 @@ from .base import Backend, Mode, ModelCard
 REMIX_WHY = "Flash makes new songs. Remix changes the sound of a recording: use ACE-Step for that."
 COVER_WHY = "A cover keeps the melody of a song and sings it in a new style: use YuE2 for that."
 CREATE_FIELDS = ("length", "bpm", "key", "seed", "instrumental", "versions", "batch", "flash_note")
-HINT = ("Sings in 30 languages, or instrumental, up to 10 minutes. It writes a plan for the song first. Loads for "
-        "every job (about half a minute).")
+HINT = ("ACE Music's top model, in the edition for your own PC. Sings in 30 languages, or instrumental, up to 10 "
+        "minutes. Loads for every job (about half a minute).")
 LICENSE = ("weights: ACE Music v1 Flash Community License and Acceptable Use Policy. Use what you make, also "
            "commercially; not to train other AI models (THIRD-PARTY-NOTICES.md)")
 
@@ -22,7 +22,7 @@ class FlashBackend(Backend):
         return [ModelCard(
             key="flash", backend=self.key, label="ACE Music v1 Flash", group="ACE Music", hint=HINT, available=ok,
             missing="" if ok else "Not installed (Models & settings › ACE Music v1 Flash).", license=LICENSE,
-            modes={"create": Mode(True, fields=CREATE_FIELDS),
+            modes={"create": Mode(True, fields=CREATE_FIELDS, max_seconds=flash.MAX_SECONDS),
                    "cover": Mode(False, COVER_WHY, use="yue2"),
                    "remix": Mode(False, REMIX_WHY, use="standard")},
             default_versions=1)]

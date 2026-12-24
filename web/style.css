@@ -68,6 +68,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ask-dialog.error h2 { color: var(--bad); }
 .ask-dialog p { margin: 0 0 12px; color: var(--dim); font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
 .ask-dialog .field { margin-bottom: 12px; }
+.ask-dialog .ask-link a { color: var(--text); text-decoration: underline; }  /* 1.2.1: full contrast, light and dark */
 .ask-dialog textarea { font: 12px ui-monospace, Consolas, monospace; margin-bottom: 12px; }
 /* L1: lyrics to paste (Time the lyrics…): the normal letter, as wide as the window */
 .ask-dialog .field textarea { font: inherit; font-size: 14px; width: 100%; resize: vertical; margin-bottom: 0; }
@@ -655,6 +656,10 @@ body.lv-on .layout, body.lv-on .playbar { display: none !important; }
 .lv-frame { position: relative; flex: none; }
 .lv-canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
 .lv-safe { position: absolute; border: 1px dashed rgba(255, 255, 255, .6); pointer-events: none; }
+/* 1.2.1: a new look waits while the graphics card makes a song (lyric-video.js mustWait) */
+.lv-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px;
+  text-align: center; color: #e9eaf0; background: rgba(10, 11, 16, .86); font-size: 14px; line-height: 1.5; }
+.lv-wait[hidden] { display: none; }
 .lv-empty { max-width: 480px; padding: 24px; text-align: center; color: #e9eaf0; }
 .lv-empty h3 { margin: 0 0 8px; }
 .lv-linescol { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
@@ -703,8 +708,10 @@ body.lv-on .layout, body.lv-on .playbar { display: none !important; }
 .lv-skipped summary { font-size: 12px; color: var(--dim); cursor: pointer; }
 .lv-skipped .hint { margin: 4px 0 0; }
 .lv-skipped .chip { margin-top: 6px; }
-.lv-looktools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }  /* L8: more looks */
-.lv-more { font-size: 12px; color: var(--dim); }
+/* L8: more looks. U12 (1.2.1): above the gallery, three in one row; a name may take two lines */
+.lv-looktools { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.lv-looktools .chip { white-space: normal; border-radius: 8px; padding: 5px 6px; font-size: 12px; line-height: 1.25;
+  text-align: center; }
 .lv-safe-switch, .lv-made { min-height: 24px; }
 .lv-render, .lv-videos { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 /* Render stays in view at the bottom of the column, however far the settings scroll (review 22 Dec) */

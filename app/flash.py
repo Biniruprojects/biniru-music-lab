@@ -74,24 +74,135 @@ def available() -> bool:
 
 def ascii_dir(path: str, name: str) -> str:
     """A folder for programs that read their paths as bytes (Triton's and AMD's own C++ code): the same folder when
-    its path is plain ASCII, else its short Windows name (8.3), else one under ProgramData.
+    its path is plain ASCII, else its short Windows name (8.3), else one in this user's private folder under
+    ProgramData (_private_root).
     Measured 22 Dec in a test folder "flash-proef-Zoë": Triton read TRITON_CACHE_DIR with its own getenv and stopped
     ("'utf-8' codec can't decode byte 0xeb"), and with a user folder like that MIOpen stopped too
     (miopenStatusInternalError, its database is in the user folder by default). A user named Zoë has both."""
     if path.isascii():
         os.makedirs(path, exist_ok=True)
         return path
+    os.makedirs(path, exist_ok=True)
+    short = _short_name(path)
+    if short:
+        return short
+    out = os.path.join(_private_root(os.path.dirname(path)), name)
+    os.makedirs(out, exist_ok=True)  # inside the private folder: it gets that folder's rights
+    return out
+
+
+# 1.2.1 (review 23 Dec, H1): the fallback was C:\ProgramData\BiniruMusicLab, a folder every Windows account may create
+# and write to. Triton loads the kernels in its cache as native code, so another account on the same PC could have put
+# its own code there. Now: a folder of this user only, with a name nobody can guess, made in one step with its rights
+# already on (this user, SYSTEM, Administrators; nothing inherited), and checked at every start. Its path is kept in
+# <flash home>\home\ascii-folder.txt, so the kernels stay between runs; Uninstall.bat removes it.
+PRIVATE_SDDL = "D:P(A;OICI;FA;;;OW)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"  # P: nothing inherited; OW: its owner (this user)
+REPARSE = 0x400  # FILE_ATTRIBUTE_REPARSE_POINT: a junction or link, never followed here
+
+
+def _short_name(path: str) -> str:
+    """The Windows short name (8.3) of a folder, when it is plain ASCII; "" when there is none."""
     try:
         import ctypes
-        os.makedirs(path, exist_ok=True)
         buf = ctypes.create_unicode_buffer(32768)
         if ctypes.windll.kernel32.GetShortPathNameW(path, buf, len(buf)) and buf.value.isascii():
             return buf.value
     except (AttributeError, OSError):
         pass
-    fallback = os.path.join(os.environ.get("ProgramData") or "C:\\ProgramData", "BiniruMusicLab", name)
-    os.makedirs(fallback, exist_ok=True)
-    return fallback
+    return ""
+
+
+def _make_private(path: str) -> None:
+    """Make a new folder that only its owner, SYSTEM and Administrators can use. Fails when it exists already: then
+    someone else may have made it."""
+    import ctypes
+    from ctypes import wintypes
+    adv = ctypes.WinDLL("advapi32", use_last_error=True)
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    class SecurityAttributes(ctypes.Structure):
+        _fields_ = [("nLength", wintypes.DWORD), ("lpSecurityDescriptor", ctypes.c_void_p),
+                    ("bInheritHandle", wintypes.BOOL)]
+
+    adv.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p]
+    k32.CreateDirectoryW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(SecurityAttributes)]
+    k32.LocalFree.argtypes = [ctypes.c_void_p]
+    sd = ctypes.c_void_p()
+    if not adv.ConvertStringSecurityDescriptorToSecurityDescriptorW(PRIVATE_SDDL, 1, ctypes.byref(sd), None):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        sa = SecurityAttributes(ctypes.sizeof(SecurityAttributes), sd, False)
+        if not k32.CreateDirectoryW(path, ctypes.byref(sa)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        k32.LocalFree(sd)
+
+
+def _owned_by_me(path: str) -> bool:
+    """True when the folder belongs to the Windows user this studio runs as (and is no junction or link)."""
+    try:
+        if os.lstat(path).st_file_attributes & REPARSE:
+            return False
+        import ctypes
+        from ctypes import wintypes
+        adv = ctypes.WinDLL("advapi32", use_last_error=True)
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        adv.GetNamedSecurityInfoW.argtypes = [wintypes.LPCWSTR, ctypes.c_int, wintypes.DWORD,
+                                              ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p, ctypes.c_void_p,
+                                              ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+        adv.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+        adv.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD,
+                                            ctypes.POINTER(wintypes.DWORD)]
+        adv.EqualSid.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        k32.GetCurrentProcess.restype = wintypes.HANDLE
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        k32.LocalFree.argtypes = [ctypes.c_void_p]
+        owner, sd = ctypes.c_void_p(), ctypes.c_void_p()
+        if adv.GetNamedSecurityInfoW(path, 1, 1, ctypes.byref(owner), None, None, None, ctypes.byref(sd)) != 0:
+            return False  # SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION
+        try:
+            token = wintypes.HANDLE()
+            if not adv.OpenProcessToken(k32.GetCurrentProcess(), 0x0008, ctypes.byref(token)):  # TOKEN_QUERY
+                return False
+            try:
+                size = wintypes.DWORD()
+                adv.GetTokenInformation(token, 1, None, 0, ctypes.byref(size))  # TokenUser
+                buf = ctypes.create_string_buffer(size.value)
+                if not adv.GetTokenInformation(token, 1, buf, size, ctypes.byref(size)):
+                    return False
+                me = ctypes.c_void_p.from_buffer(buf).value  # TOKEN_USER.User.Sid
+                return bool(adv.EqualSid(owner, me))
+            finally:
+                k32.CloseHandle(token)
+        finally:
+            k32.LocalFree(sd)
+    except (AttributeError, OSError):
+        return False
+
+
+def _private_root(home: str) -> str:
+    """This user's own ASCII folder under ProgramData (see above), the same one at every start while it is still his."""
+    note = os.path.join(home, "ascii-folder.txt")
+    try:
+        with open(note, encoding="utf-8") as f:
+            kept = f.read().strip()
+    except OSError:
+        kept = ""
+    base = os.environ.get("ProgramData") or "C:\\ProgramData"
+    if kept and kept.isascii() and os.path.isdir(kept) and _owned_by_me(kept):
+        return kept
+    import secrets
+    for _ in range(5):
+        root = os.path.join(base, f"BiniruMusicLab-{secrets.token_hex(8)}")
+        try:
+            _make_private(root)
+        except FileExistsError:
+            continue
+        with open(note, "w", encoding="utf-8") as f:
+            f.write(root)
+        return root
+    raise OSError("No private folder for Flash's graphics-card caches could be made under ProgramData.")
 
 
 def flash_env(flash_home: str) -> dict:
@@ -140,7 +251,7 @@ def make_song(req: FlashRequest, out_dir: str, progress: Optional[ProgressFn] = 
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                             env=_env(), text=True, encoding="utf-8", errors="replace", creationflags=CREATE_NO_WINDOW)
     job = ProcessJob(proc)
-    started = time.time()
+    started = awake_seconds()
 
     def watch():
         """Stop: ask, then end it. And when the runner is gone but something it started still holds the output (a
@@ -151,7 +262,7 @@ def make_song(req: FlashRequest, out_dir: str, progress: Optional[ProgressFn] = 
                 time.sleep(LEFTOVER_GRACE)
                 job.end()
                 return
-            if time.time() - started > timeout:
+            if awake_seconds() - started > timeout:
                 job.end()
                 return
             if stop is None or not stop.wait(0.3):
@@ -177,7 +288,12 @@ def make_song(req: FlashRequest, out_dir: str, progress: Optional[ProgressFn] = 
             if not line.startswith("[runner] "):
                 continue
             kind, _, data = line[len("[runner] "):].partition(" ")
-            info = json.loads(data) if data else {}
+            try:
+                info = json.loads(data) if data else {}
+            except ValueError:  # 1.2.1 (review C10): one broken line is no reason to lose the versions made so far
+                continue
+            if not isinstance(info, dict):
+                continue
             if kind == "version":
                 version = int(info.get("index") or 1)
                 say(PLANNING)
@@ -195,9 +311,46 @@ def make_song(req: FlashRequest, out_dir: str, progress: Optional[ProgressFn] = 
         proc.stdout.close()
     if stop is not None and stop.is_set():
         raise Stopped()
-    if time.time() - started > timeout and not done:
+    if proc.returncode != 0:
+        _log_failure(lines, out_dir)  # 1.2.1 (review C4): also when some versions came out ("the log says why")
+    if awake_seconds() - started > timeout and not done:
         raise TimeoutError("ACE Music Flash took longer than 4 hours and was stopped.")
     if proc.returncode != 0 and not done:
         tail = [x for x in lines if not x.startswith("[runner] progress")][-12:]
         raise RuntimeError("ACE Music Flash made no version:\n" + "\n".join(tail))
     return done
+
+
+def _log_failure(lines: list, out_dir: str) -> None:
+    """What the runner and the model processes said, into the studio's log (Settings › Copy log): the model processes
+    write their own logs in the job's folder, and that folder is removed when the job ends (review C4)."""
+    print("[flash] the runner stopped with an error; its last lines:", flush=True)
+    for x in [x for x in lines if not x.startswith("[runner] progress")][-30:]:
+        print(f"[flash]   {x}", flush=True)
+    logs = os.path.join(out_dir, "logs")
+    try:
+        names = sorted(n for n in os.listdir(logs) if n.endswith(".log"))
+    except OSError:
+        return
+    for name in names:
+        try:
+            with open(os.path.join(logs, name), encoding="utf-8", errors="replace") as f:
+                tail = f.read().splitlines()[-40:]
+        except OSError:
+            continue
+        print(f"[flash] {name}, last lines:", flush=True)
+        for x in tail:
+            print(f"[flash]   {x}", flush=True)
+
+
+def awake_seconds() -> float:
+    """Seconds the PC was awake (1.2.1, review C5): the 4-hour limit does not count the hours it slept. Windows'
+    unbiased interrupt time leaves out sleep and hibernation; elsewhere the monotonic clock."""
+    try:
+        import ctypes
+        t = ctypes.c_ulonglong()
+        if ctypes.windll.kernel32.QueryUnbiasedInterruptTime(ctypes.byref(t)):
+            return t.value / 1e7  # 100 ns units
+    except (AttributeError, OSError):
+        pass
+    return time.monotonic()

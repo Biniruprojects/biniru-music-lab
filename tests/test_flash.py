@@ -50,6 +50,10 @@ if mode in ("stop", "deaf"):  # een kind dat blijft hangen, zoals de modelproces
     child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
     open(os.path.join(a.out, "child.pid"), "w").write(str(child.pid))
 say("loading"); say("loaded", {"seconds": 0.1})
+print("[runner] progress {not json", flush=True)  # 1.2.1 (review C10): one broken line may not end the job
+if mode == "half":  # what a model process writes in its own log (review C4)
+    os.makedirs(os.path.join(a.out, "logs"), exist_ok=True)
+    open(os.path.join(a.out, "logs", "audio.log"), "w").write("worker said: HIP error 719\n")
 seeds = [int(s) for s in a.seeds.split(",")]
 for i, seed in enumerate(seeds, 1):
     say("version", {"index": i, "of": len(seeds)})
@@ -124,8 +128,32 @@ class AansturingTest(unittest.TestCase):
         self.assertIn("HIP out of memory", str(e.exception))
 
     def test_half_gelukt_geeft_wat_er_is(self):
-        done = self.maak("half")
-        self.assertEqual([d["seed"] for d in done], [7])
+        import io
+        with mock.patch("sys.stdout", new=io.StringIO()) as log:
+            done = self.maak("half")
+        self.assertEqual([d["seed"] for d in done], [7])  # ook met een kapotte [runner]-regel ervoor (C10)
+        # 1.2.1 (review C4): "the log says why" klopt nu: de runner en het logbestand van een modelproces (dat met de
+        # tijdelijke map verdwijnt) staan in het logboek van de studio
+        self.assertIn("the runner stopped with an error", log.getvalue())
+        self.assertIn("worker said: HIP error 719", log.getvalue())
+
+    def test_slaap_telt_niet_mee(self):
+        """1.2.1 (review C5): de grens van 4 uur rekent met de tijd dat de pc wakker was; een geslapen nacht telt bij
+        het leren hoogstens 10 keer het tempo mee; de pc blijft wakker zolang er een taak loopt."""
+        from app import jobs
+        a = flash.awake_seconds()
+        time.sleep(0.05)
+        self.assertGreater(flash.awake_seconds(), a)
+        t = jobs.Timing(os.path.join(self.dir, "rates.json"))
+        t.rates["flash:create"] = 0.5
+        t.learn("flash:create", 480.0)  # 8 uur slaap in één taak
+        self.assertEqual(t.rates["flash:create"], 2.75)  # 0,5·0,5 + 0,5·5: niet 240
+        t.learn("flash:create", 2.4)  # een kaart die echt trager is, komt er wel
+        self.assertGreater(t.rates["flash:create"], 1.9)
+        with mock.patch("ctypes.windll.kernel32.SetThreadExecutionState") as wakker:
+            jobs.stay_awake(True)
+            jobs.stay_awake(False)
+        self.assertEqual([c.args[0] for c in wakker.call_args_list], [0x80000001, 0x80000000])
 
     def test_stop_via_het_stopbestand_en_niets_blijft_hangen(self):
         stop = threading.Event()
@@ -176,6 +204,34 @@ class AansturingTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, ascii_home, True)
         self.assertEqual(flash.ascii_dir(os.path.join(ascii_home, "triton"), "x"), os.path.join(ascii_home, "triton"))
 
+    def test_terugval_is_een_eigen_map_van_deze_gebruiker(self):
+        """1.2.1 (review H1): de reservemap was C:\\ProgramData\\BiniruMusicLab, waar elk Windows-account mag schrijven,
+        en Triton laadt de kernels in zijn cache als code. Nu: één eigen map met een naam die niemand raadt, de rechten
+        meteen bij het maken (eigenaar, SYSTEM, Administrators; niets geërfd), bewaard en bij elke start nagekeken."""
+        d = tempfile.mkdtemp(prefix="ace_flash_Zoë_")
+        self.addCleanup(shutil.rmtree, d, True)
+        pd = tempfile.mkdtemp(prefix="ace_flash_pd_")
+        self.addCleanup(shutil.rmtree, pd, True)
+        home = os.path.join(d, "home")
+        with mock.patch.dict(os.environ, {"ProgramData": pd}), mock.patch.object(flash, "_short_name", return_value=""):
+            a = flash.ascii_dir(os.path.join(home, "triton"), "flash-triton")
+            b = flash.ascii_dir(os.path.join(home, "miopen"), "flash-miopen")
+            root = os.path.dirname(a)
+            self.assertTrue(a.isascii() and os.path.isdir(a))
+            self.assertEqual(os.path.dirname(b), root)  # één eigen map, en die blijft
+            self.assertEqual(os.path.dirname(root), pd)
+            self.assertRegex(os.path.basename(root), r"^BiniruMusicLab-[0-9a-f]{16}$")
+            with open(os.path.join(home, "ascii-folder.txt"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), root)
+            acl = subprocess.run(["icacls", root], capture_output=True, text=True, errors="replace").stdout
+            self.assertNotIn("(I)", acl)  # niets geërfd van ProgramData (daar mag elk account mappen maken)
+            self.assertEqual(acl.count("(OI)(CI)(F)"), 3, acl)  # alleen eigenaar, SYSTEM en Administrators
+            with mock.patch.object(flash, "_owned_by_me", return_value=False):  # niet (meer) van mij: een nieuwe
+                c = flash.ascii_dir(os.path.join(home, "triton"), "flash-triton")
+            self.assertNotEqual(os.path.dirname(c), root)
+        self.assertTrue(flash._owned_by_me(root))
+        self.assertFalse(flash._owned_by_me(pd + "-bestaat-niet"))
+
     def test_omgeving_blijft_in_de_eigen_map(self):
         # Altijd een tijdelijke map: flash_env maakt de cachemappen aan. 22 dec liep deze toets op de echte
         # standaardplek (%LOCALAPPDATA%\BiniruMusicLab\flash), en de installer weigerde daarna die map als "niet van
@@ -198,6 +254,32 @@ class RoutesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.c = TestClient(server.app)
+
+    def test_installeren_en_de_kaart_wachten_op_elkaar(self):
+        """1.2.1 (review C1): de proefsong van de installer liep buiten de wachtrij, met ACE op de kaart en 'go on
+        making music meanwhile' in het venster. Nu: niet starten terwijl een nummer gemaakt wordt; bij de start laten
+        alle modellen de kaart los; zolang de installatie loopt wachten taken en lyric video's."""
+        import contextlib
+        bezig = Job(id="bezig", kind="create")
+        bezig.state, bezig.title = "running", "A song"
+        with mock.patch.dict(server.runner.jobs, {"bezig": bezig}), \
+                mock.patch.object(server.flash_install, "start") as start:
+            r = self.c.post("/api/flash/install", json={})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("A song", r.json()["detail"])
+        start.assert_not_called()
+        with contextlib.ExitStack() as s:
+            los = [s.enter_context(mock.patch.object(b, "release_gpu")) for b in server.runner.backends]
+            s.enter_context(mock.patch.object(server.flash_install, "start", return_value={"state": "running"}))
+            self.assertEqual(self.c.post("/api/flash/install", json={}).status_code, 200)
+        self.assertTrue(all(m.called for m in los))
+        with mock.patch.object(server.flash_install, "running", return_value=True):
+            self.assertEqual(server.runner.install_hold(), "ACE Music v1 Flash")
+            r = server.card_hold.ask("song-x", "Song X")
+        self.assertFalse(r["granted"])
+        self.assertIn("ACE Music v1 Flash install", r["title"])
+        server.card_hold.waiting = None
+        self.assertIsNone(server.runner.install_hold())
 
     def setUp(self):
         self.gevangen = []
@@ -250,6 +332,24 @@ class RoutesTest(unittest.TestCase):
         self.assertEqual((meta["profile"], meta["mode"], meta["title"], meta["instrumental"]),
                          ("flash", "create", "Neon", False))
 
+    def test_lengte_volgt_het_model(self):
+        """U7 (1.2.1): Flash maakt tot 10 minuten, ACE-Step tot 8. De pagina leest het van de kaart, de server keurt
+        het per model."""
+        self.assertEqual(self.modellen()["flash"]["modes"]["create"]["max_seconds"], 600)
+        r = self.c.post("/api/create", json={"profile": "flash", "style": "pop", "duration": 600})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.gevangen[-1][0].duration, 600)
+        from app import engine as engine_mod
+        with mock.patch.object(engine_mod, "profile_available", lambda key: True):
+            self.assertEqual(self.modellen()["standard"]["modes"]["create"]["max_seconds"], 480)
+            r = self.c.post("/api/create", json={"profile": "standard", "style": "pop", "duration": 540})
+            self.assertEqual(r.status_code, 400)
+            self.assertIn("at most 8 minutes", r.json()["detail"])
+            r = self.c.post("/api/create", json={"profile": "standard", "style": "pop", "duration": 480})
+            self.assertEqual(r.status_code, 200, r.text)
+        r = self.c.post("/api/create", json={"profile": "flash", "style": "pop", "duration": 660})
+        self.assertEqual(r.status_code, 422)
+
     def test_instrumentaal_en_auto_lengte(self):
         r = self.c.post("/api/create", json={"profile": "flash", "style": "ambient", "lyrics": TEKST,
                                              "instrumental": True, "versions": 1})
@@ -278,6 +378,7 @@ class RoutesTest(unittest.TestCase):
         self.assertIn("Acceptable Use Policy", r["text"])
         self.assertIn("Exhibit A", r["text"])
         self.assertIn(flash.HF_REVISION, r["url"])
+        self.assertEqual(r["latest"], f"https://huggingface.co/{flash.HF_REPO}/blob/main/LICENSE")  # 1.2.1: in het venster
 
     def test_recept_maakt_dezelfde_song_opnieuw(self):
         # 22 dec gemeten: zelfde seed = zelfde song, ook in een nieuw proces. Het recept van versie 2 begint dus

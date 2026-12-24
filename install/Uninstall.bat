@@ -26,14 +26,18 @@ if errorlevel 2 exit /b 0
 rem Renamed first (19 Dec review): Windows does not rename a folder with a file in use, so nothing is removed
 rem while Biniru Music Lab still runs. rd alone went on past such files, removed the marker, and then nothing
 rem could remove (or install into) what was left.
+rem 1.2.1: Flash's own cache folder under ProgramData (only when the engine folder has letters like e-umlaut),
+rem named in the engine folder: read before that is gone.
+set "PRIVATE="
+if exist "%ENGINE%\flash\home\ascii-folder.txt" set /p PRIVATE=<"%ENGINE%\flash\home\ascii-folder.txt"
 for %%d in ("%ENGINE%") do set "LEAF=%%~nxd"
 if exist "%ENGINE%.removing\" rd /s /q "%ENGINE%.removing" 2>nul
 ren "%ENGINE%" "%LEAF%.removing" 2>nul
 if exist "%ENGINE%\" goto busy
 rd /s /q "%ENGINE%.removing" 2>nul
-rem v1.2: ACE Music Flash keeps its graphics-card caches here when the engine folder has letters like e-umlaut
-rem in it (app\flash.py, ascii_dir). Only caches, made again when needed.
-if exist "%ProgramData%\BiniruMusicLab\" rd /s /q "%ProgramData%\BiniruMusicLab" 2>nul
+rem Only this user's own folder (app\flash.py, _private_root), and only when it really is a
+rem ProgramData\BiniruMusicLab-... folder: never the shared ProgramData\BiniruMusicLab of 1.2.0 (other accounts).
+if defined PRIVATE for /d %%p in ("%ProgramData%\BiniruMusicLab-*") do if /i "%%~fp"=="%PRIVATE%" rd /s /q "%%~fp" 2>nul
 echo.
 echo  Removed. To remove Biniru Music Lab completely, delete its folder too
 echo  (first copy the folder library somewhere if you want to keep your songs).

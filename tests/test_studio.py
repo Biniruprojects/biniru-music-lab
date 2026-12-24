@@ -115,6 +115,26 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(self.kaal.get("/", headers={"Host": "testserver"}).status_code, 403)
         self.assertEqual(self.kaal.get("/api/status", headers={"Host": "localhost:7870"}).status_code, 200)
 
+    def test_een_andere_site_laat_de_studio_niet_naar_buiten_gaan(self):
+        """1.2.1 (audit 23 dec): een plaatje of link op een andere site (een gewone GET) liet de studio naar HuggingFace
+        of GitHub gaan. /api/ antwoordt nu alleen de eigen pagina (same-origin) en de adresbalk (none); geen header =
+        geen browser (het icoon) en gaat door. De pagina zelf openen vanaf een link elders blijft kunnen."""
+        from app import community
+        with mock.patch.object(community, "index", return_value=[]) as lijst:
+            for site in ("cross-site", "same-site", "Cross-Site"):
+                r = self.kaal.get("/api/lyricvideo/community?refresh=true", headers={"Sec-Fetch-Site": site})
+                self.assertEqual(r.status_code, 403, site)
+                self.assertIn("another website", r.json()["detail"])
+            self.assertEqual(self.kaal.get("/api/sounds/search?q=goa&refresh=1",
+                                           headers={"Sec-Fetch-Site": "cross-site"}).status_code, 403)
+            lijst.assert_not_called()  # niets ging naar buiten
+            for site in ("same-origin", "none", None):
+                head = {"Sec-Fetch-Site": site} if site else {}
+                self.assertEqual(self.kaal.get("/api/lyricvideo/community", headers=head).status_code, 200, site)
+        self.assertEqual(lijst.call_count, 3)
+        r = self.kaal.get("/", headers={"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"})
+        self.assertEqual(r.status_code, 200)  # een link naar de studio vanaf een andere site opent de pagina gewoon
+
     def test_zonder_lengte_wordt_geweigerd(self):
         """1.0.1: een body in stukjes (Transfer-Encoding: chunked) heeft geen Content-Length; de controle hierboven las
         dan "0" en liet elke grootte door. Nu 411, en de studio doet er niets mee."""

@@ -157,6 +157,32 @@ try:
               f"een bezette naam: het venster zegt het bovenaan: {text[:110]}")
         page.screenshot(path=os.path.join(uit, "delen-bezet.png"))
         page.locator("#ask-cancel").click()
+        # ---------------------------------------------------------------- 1.2.1: a new look waits while the card works
+        # (audit 23 dec): /api/queue says a song is being made (nothing runs on the card for real); a look from the
+        # community that never drew here may not draw now, and draws by itself once the line is free.
+        busy = [{"id": "nep-1", "kind": "create", "state": "running", "title": "A song", "song": None, "progress": 0.3,
+                 "stage": "Making the song", "stopping": False, "entries": [], "error": None, "note": None,
+                 "elapsed": 12.0, "eta": 30, "late": False, "result": None}]
+        page.route("**/api/queue", lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                body=json.dumps(busy)))
+        page.evaluate("() => { pollQueue(); }")  # started, not waited for: it runs as long as the line is busy
+        page.wait_for_function("() => (state.queue || []).some((j) => j.state === 'running')", timeout=10000)
+        page.locator("#lv-view .lv-browselooks").click()
+        page.wait_for_selector("dialog.lv-community .lv-com-card", timeout=20000)
+        page.locator("dialog.lv-community .lv-com-card", has_text="Pick Highway").get_by_role("button", name="Add").click()
+        page.wait_for_function("() => [...document.querySelectorAll('dialog.lv-community .lv-com-card')]"
+                               ".some(c => c.textContent.includes('Pick Highway') && c.textContent.includes('✓ Added'))",
+                               timeout=20000)
+        page.locator("dialog.lv-community").get_by_role("button", name="Close").click()
+        time.sleep(1.5)
+        check(page.locator("#lv-view .lv-wait").is_visible(), "een nieuwe look wacht terwijl de kaart een nummer maakt")
+        page.screenshot(path=os.path.join(uit, "wacht-op-de-kaart.png"))
+        page.unroute("**/api/queue")
+        page.wait_for_function("() => document.querySelector('#lv-view .lv-wait').hidden", timeout=20000)
+        time.sleep(1.0)
+        check(page.evaluate("() => JSON.parse(localStorage.getItem('lv.probed') || '[]').includes('pick-highway')"),
+              "kaart vrij: de look tekent vanzelf (en is onthouden)")
+        page.screenshot(path=os.path.join(uit, "na-de-kaart.png"))
         check(not errors, f"geen paginafouten ({errors[:3]})")
         b.close()
 finally:

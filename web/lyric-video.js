@@ -74,6 +74,13 @@
   // The first picture of every look is waited for (gl.finish) under its own name, so a shader that stops the card is
   // caught by name. When the whole page went down during that first picture, the name is still here at the next start.
   const probed = new Set();
+  try { for (const k of JSON.parse(localStorage.getItem("lv.probed") || "[]")) probed.add(String(k)); } catch (_) { /* none */ }
+  const keepProbed = () => { try { localStorage.setItem("lv.probed", JSON.stringify([...probed])); } catch (_) { /* not kept */ } };
+  // 1.2.1 (audit 23 Dec): a look that is not the studio's own (a zip, the community, made with AI) draws its first
+  // picture only while the graphics card makes nothing. A shader that is far too heavy can make Windows restart the
+  // graphics driver, and a song being made would stop with it. Once it drew a picture here, it draws like every look.
+  const cardBusy = () => ((typeof state !== "undefined" && state.queue) || []).some((j) => j.state === "running");
+  const mustWait = (l) => !!l && !!l.own && !probed.has(l.key) && cardBusy();
   let lastProbe = null;  // { look, at }
   const culprit = () => (lastProbe && performance.now() - lastProbe.at < 3000 ? lastProbe.look : null);
   const heavyWhy = (l) => `“${l.name}” made the graphics card take back its drawing surface (a shader that is too heavy can do that).`;
@@ -1757,7 +1764,10 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
     view.canvas.title = "Click to play or pause";
     view.safe = make("div", "lv-safe");
     view.safe.hidden = true;
-    view.frame.append(view.canvas, view.safe);
+    view.wait = make("div", "lv-wait", "This look is new here. It is shown as soon as the song on the graphics card is "
+      + "ready: a look that is too heavy could stop that song.");
+    view.wait.hidden = true;
+    view.frame.append(view.canvas, view.safe, view.wait);
     view.empty = make("div", "lv-empty");
     view.empty.hidden = true;
     stage.append(view.frame, view.empty);
@@ -1862,6 +1872,34 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
     const timed = !!(p.info && p.info.timed);
     const g1 = group("Look");
     if (!timed) g1.appendChild(make("p", "hint", "First time the lyrics: then every look shows your song."));
+    // L8: more looks: from the community, one someone shared (a zip), or one an AI assistant makes with our prompt.
+    // U12 (1.2.1): these sat under the gallery and the look's own buttons, out of view on a laptop (at 1366×768 even
+    // the gallery does not fit): now a row of three above the gallery, same names, so the guides still match.
+    const tools = make("div", "lv-looktools");
+    const pickZip = make("input");
+    pickZip.type = "file";
+    pickZip.accept = ".zip,application/zip";
+    pickZip.hidden = true;
+    pickZip.className = "lv-lookzip";
+    pickZip.addEventListener("change", () => {
+      const f = pickZip.files && pickZip.files[0];
+      pickZip.value = "";
+      if (f) addLook(f, set);
+    });
+    const comB = make("button", "chip lv-browselooks", "Browse community looks…");
+    comB.type = "button";
+    comB.title = "Looks other people made and shared (asks GitHub for the list when you click)";
+    comB.addEventListener("click", () => browseCommunity(set));
+    const addB = make("button", "chip lv-addlook", "Add a look… (.zip)");
+    addB.type = "button";
+    addB.title = "Install a look someone shared: a zip with look.json and its shaders";
+    addB.addEventListener("click", () => pickZip.click());
+    const aiB = make("button", "chip lv-ailook", "Make a look with AI…");
+    aiB.type = "button";
+    aiB.title = "A prompt for Claude, ChatGPT or another assistant, with everything it needs to make a look";
+    aiB.addEventListener("click", () => lookPrompt());
+    tools.append(pickZip, comB, addB, aiB);
+    g1.appendChild(tools);
     const gal = make("div", `lv-gallery${timed ? "" : " untimed"}`);
     view.thumbs = [];
     view.thumbKey = "";
@@ -1894,7 +1932,8 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
       make("p", "lv-look-by", `${look.name} · ${look.author} · ${look.license}${look.own ? (look.community ? " · from the community" : " · added by you") : ""}`));
     const acts = make("div", "lv-lookacts");
     // L8: share any look as a zip, remove one of your own: next to the look they act on
-    const shareB = make("button", "chip lv-sharelook", `Share “${look.name}” (.zip)`);
+    // 1.2.1 (review U13): "Save … as a zip", so "Share" means one thing only (with the community)
+    const shareB = make("button", "chip lv-sharelook", `Save “${look.name}” as a zip`);
     shareB.type = "button";
     shareB.title = "The look as a zip, to give to someone or to start your own from";
     shareB.addEventListener("click", () => download(`/api/lyricvideo/looks/${look.key}/zip`));
@@ -1914,33 +1953,6 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
     }
     about.appendChild(acts);
     g1.appendChild(about);
-    // L8: more looks: one someone shared (a zip), or one an AI assistant makes with our prompt
-    const tools = make("div", "lv-looktools");
-    tools.appendChild(make("span", "lv-more", "More looks:"));
-    const pickZip = make("input");
-    pickZip.type = "file";
-    pickZip.accept = ".zip,application/zip";
-    pickZip.hidden = true;
-    pickZip.className = "lv-lookzip";
-    pickZip.addEventListener("change", () => {
-      const f = pickZip.files && pickZip.files[0];
-      pickZip.value = "";
-      if (f) addLook(f, set);
-    });
-    const addB = make("button", "chip lv-addlook", "Add a look… (.zip)");
-    addB.type = "button";
-    addB.title = "Install a look someone shared: a zip with look.json and its shaders";
-    addB.addEventListener("click", () => pickZip.click());
-    const aiB = make("button", "chip lv-ailook", "Make a look with AI…");
-    aiB.type = "button";
-    aiB.title = "A prompt for Claude, ChatGPT or another assistant, with everything it needs to make a look";
-    aiB.addEventListener("click", () => lookPrompt());
-    const comB = make("button", "chip lv-browselooks", "Browse community looks…");
-    comB.type = "button";
-    comB.title = "Looks other people made and shared (asks GitHub for the list when you click)";
-    comB.addEventListener("click", () => browseCommunity(set));
-    tools.append(pickZip, comB, addB, aiB);
-    g1.appendChild(tools);
     if (looksSkipped.length) {  // for makers: why their look is not in the list (with Copy: paste it to the assistant)
       const why = make("details", "lv-skipped");
       why.appendChild(make("summary", "", `${looksSkipped.length} look${looksSkipped.length > 1 ? "s" : ""} could not be used`));
@@ -2029,6 +2041,9 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
       const layoutKey = `${lookKey}|${pr.font}|${pr.format}|${W}x${H}|${lostKey}`;
       const src = { words: now.words, lines: now.lines, T: now.T, early: now.early, dur: now.dur, audio: p.audio,
         title: p.info.title, style: p.info.style };
+      const waiting = mustWait(lookOf(pr.look));
+      if (view.wait.hidden === waiting) view.wait.hidden = !waiting;
+      if (waiting) { drawThumbs(p, src, now); return; }  // the studio's own looks still draw in the gallery
       if (layoutKey !== preview.layoutKey) {
         preview.layoutKey = layoutKey;
         paintLost(now.lines);
@@ -2073,7 +2088,7 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
     if (!view.thumbs || !view.thumbs.length) return;
     const pr = p.project;
     const tq = now.playing ? Math.floor(now.t * 4) / 4 : now.t;  // 4 pictures a second while playing
-    const key = `${tq.toFixed(2)}|${now.ver}|${pr.format}|${pr.font}|${pr.made_with}|${view.thumbs.length}|${!!p.audio}|${src.lines.map((l) => (l.lost ? 1 : 0)).join("")}`;
+    const key = `${tq.toFixed(2)}|${now.ver}|${pr.format}|${pr.font}|${pr.made_with}|${view.thumbs.length}|${!!p.audio}|${src.lines.map((l) => (l.lost ? 1 : 0)).join("")}|${cardBusy()}`;
     if (key === view.thumbKey) return;
     view.thumbKey = key;
     const [w, h] = SIZES[pr.format]["1080p"];
@@ -2093,6 +2108,8 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
     rd.size(W, H);
     for (const th of view.thumbs) {
       if (badLooks.has(th.look.key)) continue;
+      if (mustWait(th.look)) { waitThumb(th, W, H); continue; }
+      th.waiting = false;
       const skey = `${th.look.key}|${pr.format}|${pr.font}|${W}x${H}|${now.ver}|${!!p.audio}|${src.lines.map((l) => (l.lost ? 1 : 0)).join("")}`;
       const first = !probed.has(th.look.key);
       try {
@@ -2108,6 +2125,7 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
           try { localStorage.removeItem("lv.probing"); } catch (_) { /* not kept */ }
           if (rd.gl.isContextLost()) { view.thumbR = null; markBad(th.look, heavyWhy(th.look), true); return; }
           probed.add(th.look.key);
+          keepProbed();
         }
       } catch (e) {  // ANY fault while a look is drawn is that look's (review 22 Dec: a TypeError froze the gallery)
         try { localStorage.removeItem("lv.probing"); } catch (_) { /* not kept */ }
@@ -2119,6 +2137,22 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
       if (th.canvas.height !== H) th.canvas.height = H;
       th.canvas.getContext("2d").drawImage(view.thumbR.canvas, 0, 0);
     }
+  }
+  // A new look's card while the graphics card makes a song (mustWait): a quiet plain picture, drawn once
+  function waitThumb(th, W, H) {
+    if (th.waiting) return;
+    th.waiting = true;
+    th.sceneKey = "";
+    if (th.canvas.width !== W) th.canvas.width = W;
+    if (th.canvas.height !== H) th.canvas.height = H;
+    const g = th.canvas.getContext("2d");
+    g.fillStyle = "#15171f";
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = "#9aa0b4";
+    g.font = "13px sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("Shown after the song", W / 2, H / 2);
   }
 
   // L8: install a look from a zip (the server checks it like every look). Your own look with the same name is replaced
@@ -2152,6 +2186,7 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
     badLooks.delete(r.look.key);
     keepBad();
     probed.delete(r.look.key);
+    keepProbed();  // a new version draws its first picture again only while the card is free
     for (const rd of [view.renderer, view.thumbR]) {
       if (rd) for (const k of [...rd.looks.keys()]) if (k.startsWith(`${r.look.key}|`)) rd.looks.delete(k);
     }
@@ -2239,22 +2274,30 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
   }
   // v1.2: your own look to the community: the studio saves the zip and opens the repository's form in the browser,
   // with the name, your name and the licence filled in. No GitHub key in the studio: you send it in yourself.
+  // 1.2.1 (review U14, U16, U17): one main button does both steps in their order, the window says where the zip goes
+  // and that what you send is public, and a second click while the name is checked does nothing.
+  let sharing = false;
   async function shareCommunity(look) {
+    if (sharing) return;
+    sharing = true;
     let r;
-    try { r = await api(`/api/lyricvideo/community/share/${encodeURIComponent(look.key)}`); } catch (e) { showError(e.message); return; }
+    try { r = await api(`/api/lyricvideo/share/${encodeURIComponent(look.key)}`); } catch (e) { showError(e.message); return; } finally { sharing = false; }
     const ok = await openAsk({
       title: `Share “${look.name}” with the community`,
       text: (r.taken ? `⚠ ${r.taken}\n\n` : "")  // a name that is taken: said here, not only after the form
-        + "1. Click “Save the zip”.\n"
-        + "2. Click “Open GitHub”: the form opens in your browser, with the name, your name and the licence filled in.\n"
-        + "3. Drag the zip into “The look (.zip)”, tick the rules and click Submit.\n\n"
-        + "You need a free GitHub account. A check runs at once (the same as “Add a look…”), then a person looks at it. "
-        + "Once accepted, everyone can add it from Browse community looks… and from musiclab.biniruprojects.com/looks.\n\n"
+        + `1. Click “Save the zip and open GitHub”: ${look.key}.zip goes to your Downloads folder, and the form opens `
+        + "in your browser, with the name, your name and the licence filled in.\n"
+        + "2. Drag the zip from Downloads into “The look (.zip)”, tick the rules and click Create.\n\n"
+        + "You need a free GitHub account. What you send is public there: the look, your GitHub name and the maker's "
+        + "name. A check runs at once (the same as “Add a look… (.zip)”), then a person looks at it. Once accepted, "
+        + "everyone can add it from Browse community looks… and from musiclab.biniruprojects.com/looks.\n\n"
         + "Only share a look you made yourself (alone or with AI), without brand names, logos or real people. Everyone "
         + `may then use it under its licence (${look.license}).`,
-      ok: "Open GitHub", cancel: "Cancel",
-      extra: { label: "Save the zip", run: () => download(r.zip) } });
-    if (ok) window.open(r.url, "_blank", "noopener");
+      ok: "Save the zip and open GitHub", cancel: "Cancel",
+      extra: { label: "Only save the zip", run: () => download(r.zip) } });
+    if (!ok) return;
+    download(r.zip);
+    window.open(r.url, "_blank", "noopener");
   }
   // A prompt for an AI assistant (Claude, ChatGPT, Gemini, a local model) with everything it needs to make a look: the
   // format, the settings and the rules (web/look-prompt.md: the format app/looks.py checks; a test keeps them together).
@@ -2336,6 +2379,7 @@ void main() { float d = length(gl_PointCoord - 0.5); o = v_col * smoothstep(0.5,
     badLooks.delete(l.key);
     keepBad();
     probed.delete(l.key);
+    keepProbed();
     set({ look: l.key });
   }
   function stopPreview() {

@@ -141,7 +141,33 @@ class AddTest(Base):
         self.gh.publish([self.gh.look("paper-test", data=data)])
         with self.assertRaises(community.CommunityError):
             community.install("paper-test", self.lib)
-        self.assertEqual(os.listdir(looks.own_folder(self.lib)), [])
+        own = looks.own_folder(self.lib)
+        self.assertFalse(os.path.isdir(own) and os.listdir(own))  # 1.2.1: nothing at all is touched now
+
+    def test_een_andere_mapnaam_raakt_je_eigen_look_niet(self):
+        """1.2.1 (review M1/C2): een lijst die bij een andere map hoort, met Replace (of Update). Vroeger werd je eigen
+        look met die mapnaam eerst vervangen en daarna gewist, met de melding 'nothing was added'."""
+        zp = os.path.join(self.lib, "eigen.zip")
+        with open(zp, "wb") as f:
+            f.write(zip_bytes("mine-test", dict(LOOK, name="Mine Test", note="Mijn eigen versie")))
+        looks.import_zip(zp, self.lib)
+        os.remove(zp)
+        self.gh.publish([self.gh.look("paper-test", data=zip_bytes("mine-test"))])
+        for replace in (False, True):
+            with self.assertRaises(community.CommunityError) as e:
+                community.install("paper-test", self.lib, replace=replace)
+            self.assertIn("another name", str(e.exception))
+        with open(os.path.join(looks.own_folder(self.lib), "mine-test", "look.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["note"], "Mijn eigen versie")  # onaangeroerd
+        self.assertEqual(sorted(os.listdir(looks.own_folder(self.lib))), ["mine-test"])
+
+    def test_onzichtbare_tekens_in_de_lijst(self):
+        """1.2.1 (review L4): de lijst toont geen naam die anders leest dan hij is (RLO, tekens van nul breed)."""
+        entry = self.gh.look("paper-test")
+        entry.update(name="Paper‮Test​", author="So​meone")
+        self.gh.publish([entry])
+        e = community.listing(self.lib)["looks"][0]
+        self.assertEqual((e["name"], e["author"]), ("PaperTest", "Someone"))
 
     def test_wat_de_studio_weigert(self):
         bad = io.BytesIO()
@@ -199,15 +225,37 @@ class RoutesTest(Base):
         mine = next(lk for lk in r.json()["looks"] if lk["key"] == "paper-test")
         self.assertTrue(mine["own"] and mine["community"])
         self.assertEqual(self.c.post("/api/lyricvideo/community/paper-test", json={}).status_code, 409)
-        self.assertEqual(self.c.get("/api/lyricvideo/community/share/paper-test").status_code, 400)  # from there already
-        self.assertEqual(self.c.get("/api/lyricvideo/community/share/neon-grid").status_code, 404)  # the studio's own
+        self.assertEqual(self.c.get("/api/lyricvideo/share/paper-test").status_code, 400)  # from there already
+        self.assertEqual(self.c.get("/api/lyricvideo/share/neon-grid").status_code, 404)  # the studio's own
         zp = os.path.join(TMP, "mine-test.zip")
         with open(zp, "wb") as f:
             f.write(zip_bytes("mine-test", dict(LOOK, name="Mine Test")))
         looks.import_zip(zp, self.root)
-        r = self.c.get("/api/lyricvideo/community/share/mine-test").json()
+        r = self.c.get("/api/lyricvideo/share/mine-test").json()
         self.assertIn("name=Mine%20Test", r["url"])
         self.assertEqual(r["zip"], "/api/lyricvideo/looks/mine-test/zip")
+
+    def test_een_eigen_versie_is_niet_meer_van_de_community(self):
+        """1.2.1 (review L1/C3): installed.json werd nooit opgeruimd. Een eigen zip met dezelfde mapnaam, of eerst
+        verwijderen, bleef 'from the community': Share geweigerd en Update overschreef hem zonder vragen."""
+        self.addCleanup(lambda: shutil.rmtree(os.path.join(self.own, "preview"), True))
+        self.gh.publish([self.gh.look("paper-test")])
+        self.assertEqual(self.c.post("/api/lyricvideo/community/paper-test", json={}).status_code, 200)
+        self.assertIn("paper-test", community.installed(self.root))
+        own = ("paper-test.zip", zip_bytes("paper-test", dict(LOOK, name="Paper Test", note="Mijn bewerking")), "application/zip")
+        r = self.c.post("/api/lyricvideo/looks/import?replace=true", files={"file": own})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("paper-test", community.installed(self.root))
+        mine = next(lk for lk in r.json()["looks"] if lk["key"] == "paper-test")
+        self.assertFalse(mine.get("community"))
+        self.assertEqual(self.c.get("/api/lyricvideo/share/paper-test").status_code, 200)  # nu wel te delen
+        community._cache.update(at=0.0, looks=None)
+        self.assertEqual(self.c.post("/api/lyricvideo/community/paper-test?replace=true", json={}).status_code, 200)
+        self.assertEqual(self.c.delete("/api/lyricvideo/looks/paper-test").status_code, 200)
+        self.assertNotIn("paper-test", community.installed(self.root))  # verwijderd = vergeten
+        prev = ("preview.zip", zip_bytes("preview", dict(LOOK, name="Preview Look")), "application/zip")
+        self.assertEqual(self.c.post("/api/lyricvideo/looks/import", files={"file": prev}).status_code, 200)
+        self.assertEqual(self.c.get("/api/lyricvideo/share/preview").status_code, 200)  # C13: geen botsing meer
 
     def test_delen_zegt_vooraf_dat_een_naam_bezet_is(self):
         """23 dec: een naam die al bestaat. Het Share-venster zegt het vóór GitHub opengaat: dezelfde map, of
@@ -219,7 +267,7 @@ class RoutesTest(Base):
             with open(zp, "wb") as f:
                 f.write(zip_bytes(key, dict(LOOK, name=name)))
             looks.import_zip(zp, self.root, replace=True)
-            r = self.c.get(f"/api/lyricvideo/community/share/{key}")
+            r = self.c.get(f"/api/lyricvideo/share/{key}")
             self.assertEqual(r.status_code, 200, r.text)
             return r.json()
 

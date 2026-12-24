@@ -87,8 +87,22 @@ class Timing:
         if value <= 0:
             return
         old = self.rates.get(key)
+        if old:  # 1.2.1 (review C5): a job the PC slept through counts at most 10x, so it does not ruin the next guess
+            value = min(value, 10 * old)  # (measured jumps of 5x happen); a slower card still gets there quickly
         self.rates[key] = round(value if old is None else 0.5 * old + 0.5 * value, 4)
         fileutil.write_json(self.path, self.rates)
+
+
+def stay_awake(on: bool) -> None:
+    """While a job runs, Windows does not go to sleep by itself (1.2.1, review C5): work on the graphics card is no
+    input, so "make 5 for the night" used to sleep halfway. The screen may still turn off. Same thread on and off: the
+    worker runs one job at a time."""
+    try:
+        import ctypes
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if on else 0))
+    except (AttributeError, OSError):
+        pass
 
 
 QUEUE_FILE = "_queue.json"
@@ -205,6 +219,9 @@ class JobRunner:
         self.loading_error = ""
         self.startup_done = False  # set by the server when the first load at start-up has finished (or failed)
         self.card_hold = None  # L3: app/lyric_video.CardHold, set by the server (None = nothing else uses the card)
+        # 1.2.1 (review C1): () -> the name of a model whose install runs now, or None. Its last step makes a test song
+        # on the card outside this line (Flash assumes the whole card is its own): jobs wait until it is done.
+        self.install_hold = None
         self.scores_root = os.path.join(library.root, "_scores")  # read songs (cover.read_song), one folder each
         self.backends = backends if backends is not None else all_backends(engine, self.scores_root)
         self._types = {t.__name__: t for b in self.backends for t in b.request_types}
@@ -408,7 +425,8 @@ class JobRunner:
                 if job.state != "queued":  # taken out of the line during that wait
                     return
                 video = (self.card_hold.busy() or self.card_hold.reserved()) if self.card_hold is not None else None
-                if not video:
+                installing = self.install_hold() if self.install_hold is not None else None
+                if not video and not installing:
                     if self.loading_error and backend.needs_startup(req):  # YuE2 does not need the ACE models
                         job.state, job.error, job.finished = ("error", f"Models did not load: {self.loading_error}",
                                                               time.time())
@@ -419,11 +437,13 @@ class JobRunner:
                     job.attempts += 1
                     self._save_queue()  # running jobs stay in the file: after a restart they run again
                     break
-            job.stage = f"Waiting for the lyric video of “{video['title']}”"
+            job.stage = (f"Waiting for the lyric video of “{video['title']}”" if video else
+                         f"Waiting for the {installing} install (its last step uses the graphics card)")
             time.sleep(0.5)
         tmp = tempfile.mkdtemp(prefix="ace_job_", dir=self.library.root)
         if self.monitor is not None:
             self.monitor.job_start(job.id)
+        stay_awake(True)
         try:
             if backend.uses_gpu(req):
                 self._free_gpu_for(backend, job)
@@ -461,6 +481,7 @@ class JobRunner:
                 traceback.print_exc()
                 job.state, job.error = "error", str(e) or e.__class__.__name__
         finally:
+            stay_awake(False)
             if self.monitor is not None and self.monitor.job is not None:
                 self.monitor.job_end()  # failed or stopped: the measurement is not kept
             job.finished = time.time()

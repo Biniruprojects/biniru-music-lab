@@ -273,9 +273,11 @@ class CardHold:
                 self.waiting = {"entry": entry_id, "title": title, "asked": now}
                 return {"granted": False, "wait": "video", "title": self.render["title"], "entry": self.render["entry"]}
             running = [j for j in self.runner.jobs.values() if j.state == "running"]
-            if running:
+            hold = getattr(self.runner, "install_hold", None)
+            installing = hold() if hold is not None else None  # 1.2.1 (review C1): an install's test song
+            if running or installing:
                 self.waiting = {"entry": entry_id, "title": title, "asked": now}
-                return {"granted": False, "wait": "job", "title": running[0].title}
+                return {"granted": False, "wait": "job", "title": running[0].title if running else f"the {installing} install"}
             self.waiting = None
             self.render = {"id": uuid.uuid4().hex[:16], "entry": entry_id, "title": title, "started": now,
                            "beat": now, "parts": 0, "bytes": 0}

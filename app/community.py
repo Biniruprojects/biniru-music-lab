@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import tempfile
 import threading
 import time
@@ -88,7 +89,9 @@ def _entry(raw) -> Optional[dict]:
         return None
     if lic not in looks.LICENSES:
         return None
-    text = lambda k, n: re.sub(r"\s+", " ", str(raw.get(k) or ""))[:n].strip()  # noqa: E731
+    # 1.2.1 (review L4): without invisible characters (right-to-left overrides, zero-width letters), as the studio does
+    # for every look (SEC L6): the Browse window cannot show a name that reads differently from what it is
+    text = lambda k, n: looks._visible(str(raw.get(k) or ""))[:n].strip()  # noqa: E731
     preview = str(raw.get("preview") or "")
     return {"key": key, "name": text("name", 40) or key, "author": text("author", 60), "license": lic,
             "version": text("version", 20), "note": text("note", 300), "zip": str(raw.get("zip") or ""),
@@ -123,6 +126,15 @@ def installed(library_root: str) -> dict:
     own = looks.own_folder(library_root)
     return {k: v for k, v in data.items() if isinstance(v, dict) and os.path.isdir(os.path.join(own, k))} \
         if isinstance(data, dict) else {}
+
+
+def forget(library_root: str, key: str) -> None:
+    """A look is no longer the community's (1.2.1, review L1/C3): removed, or replaced by a zip of your own. Without
+    this your own look of that name kept "from the community", could not be shared, and Update overwrote it unasked."""
+    record = installed(library_root)
+    if key in record:
+        del record[key]
+        fileutil.write_json(os.path.join(folder(library_root), "installed.json"), record)
 
 
 def _version(v: str) -> tuple:
@@ -188,10 +200,13 @@ def preview(key: str, library_root: str, opener=None) -> tuple:
     if kind is None:
         raise CommunityError("The picture of this look is not an image.")
     if not os.path.isfile(path):
-        os.makedirs(cache, exist_ok=True)
-        with open(path + ".tmp", "wb") as f:
-            f.write(data)
-        os.replace(path + ".tmp", path)
+        try:  # 1.2.1 (review C7): keeping it is a help; a full disk or a file in use is no reason to show no picture
+            os.makedirs(cache, exist_ok=True)
+            with open(path + ".tmp", "wb") as f:
+                f.write(data)
+            os.replace(path + ".tmp", path)
+        except OSError:
+            pass
     return data, kind
 
 
@@ -209,13 +224,20 @@ def install(key: str, library_root: str, replace: bool = False, opener=None) -> 
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
+        # 1.2.1 (review M1/C2): the zip's folder decides the key, and the list must agree BEFORE anything of yours is
+        # touched. It was checked after the import: with Replace (or Update) your own look of that folder name was
+        # replaced, then removed, while the page said "nothing was added". A first import into an empty folder says it.
+        scratch = tempfile.mkdtemp(prefix="community_check_")
+        try:
+            in_zip = looks.import_zip(tmp, scratch)["key"]
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+        if in_zip != key:
+            raise CommunityError("The zip of this look has another name than the list says: nothing was added.")
         look = looks.import_zip(tmp, library_root, replace=replace)
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
-    if look["key"] != key:  # the zip's folder decides the key; the list must agree
-        looks.remove(library_root, look["key"])
-        raise CommunityError("The zip of this look has another name than the list says: nothing was added.")
     record = installed(library_root)
     record[key] = {"version": e["version"], "sha256": e["sha256"], "added": time.strftime("%Y-%m-%d")}
     os.makedirs(folder(library_root), exist_ok=True)

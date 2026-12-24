@@ -18,9 +18,10 @@ It was made on and for an **AMD graphics card on Windows (ROCm)**, where most mu
   styles and your own saved styles.
 - **Remix** a song you have into a new style, the whole song or a part of it. A slider sets how much of the original
   stays.
-- **Create with ACE Music v1 Flash** (optional, by [ACE Music](https://acemusic.ai)): songs sung in 30 languages or
-  instrumental, up to 10 minutes. Flash writes a plan for the song first. On the RX 9070 a song of one minute takes
-  about 30 seconds once it runs.
+- **Create with ACE Music v1 Flash** (optional, by [ACE Music](https://acemusic.ai)): their top model, ACE Music v1,
+  in the edition made to run on your own PC. Songs sung in 30 languages or instrumental, up to 10 minutes, without
+  the starter pack. Flash plans the parts of a song first. On the RX 9070 a song of one minute takes about 30 seconds
+  once it runs.
 - **Cover a song** with YuE2: the melody stays, the style and the lyrics are new. The studio reads the song
   (SheetSage2), can look up its lyrics on lrclib.net, and fits the lyrics to the parts of the song.
 - **Library**: play, compare up to four songs at once, stars and favorites, playlists, projects with notes,
@@ -61,7 +62,7 @@ It only goes on the internet when you click for it:
 - **Find lyrics** (Cover) and **Find on LRCLIB** (Time the lyrics): lrclib.net, sending only the artist and the
   title.
 - **Browse community looks…** (Lyric video): GitHub, to read the list of community looks and their pictures, and the
-  zip of a look you add. Nothing about you is sent.
+  zip of a look you add. Nothing about you is sent (GitHub does see your internet address, as every website does).
 - **Share with the community…** reads that same list from GitHub (is your look's name still free?), then opens
   GitHub's form in your browser; what you send there, you send yourself.
 
@@ -158,7 +159,9 @@ imitate a real singer without their consent. Then `install\install_flash.py` put
 [ACE Music's Hugging Face page](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash) at a fixed revision, every file
 checked against its sha256 ([install/flash-files.json](install/flash-files.json)). The last step makes a short test
 song; the first time, that takes a few minutes (the graphics-card kernels are built once). The log is
-`logs\install-flash.log`. When it is done, click **Restart now**.
+`logs\install-flash.log`. While it installs, songs you add wait in line (the test song needs the whole graphics
+card). When it is done, the row says **✓ Installed** and Flash is in the model list (if it says **Restart now**
+instead, click that).
 
 It needs an AMD Radeon RX 7000 or RX 9000 card with at least 8 GB of video memory. We tested it on the RX 9070; the
 sets for the other chips (RX 9060, RX 7900, RX 7800/7700, RX 7600 and the Radeon 890M/8060S) come from AMD but were
@@ -172,8 +175,9 @@ on the RX 9070. Every song made with it keeps Flash's own plan in its recipe.
   new icons behind the **^** arrow next to the clock.
 - **In the page**: Models & settings › Settings › Biniru Music Lab has Restart, Quit, Copy log and Open the log
   folder.
-- **Update**: Quit first. Unpack the new version into the **same** folder and choose *Replace the files in the
-  destination* (or `git pull`). Your songs, models and settings stay: never delete `library\`, `models\`, `loras\`,
+- **Update**: Quit first. Extract the new zip into the folder that **holds** your folder BiniruMusicLab (not into
+  BiniruMusicLab itself: the zip has that folder inside) and choose *Replace the files in the destination* (or
+  `git pull`). Your songs, models and settings stay: never delete `library\`, `models\`, `loras\`,
   `ACE-Step-1.5\` or `settings.json`. A running studio notices new files: the page then says *"Biniru Music Lab was
   updated"*, with a Restart button.
 - **Something went wrong?** Models & settings › Settings › **Copy log**, then open an issue on the
